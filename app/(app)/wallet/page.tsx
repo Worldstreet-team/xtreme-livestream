@@ -260,7 +260,7 @@ export default function WalletPage() {
           <Figure
             label="Points"
             value={points ? formatPoints(points.balance) : "—"}
-            note={points ? `${points.streakDays}-day streak · 1,000 = $1` : "Watch to earn"}
+            note={points ? `${points.streakDays}-day streak · 5,000 = $1` : "Watch to earn"}
             icon={<Coins size={15} weight="fill" className="text-warning" />}
             href="/rewards"
             className="col-span-2 md:col-span-1 lg:col-span-2"

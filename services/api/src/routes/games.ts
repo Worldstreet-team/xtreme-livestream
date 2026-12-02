@@ -54,7 +54,7 @@ const createGameBodySchema = z
     ticketPoints: z.number().int().min(0).max(1000).default(0),
     /** Raffle: how many are drawn. */
     winnersCount: z.number().int().min(1).max(10).default(1),
-    /** Raffle: added to the pot. Quiz: paid per correct answer. */
+    /** Raffle: added to the pot. Quiz: split among the correct answers. Paid from the host's own points. */
     prizePoints: z.number().int().min(0).max(10_000).default(0),
     /** Quiz: index of the right outcome. */
     correctIndex: z.number().int().min(0).max(3).nullable().default(null),
@@ -98,12 +98,19 @@ export const gameRoutes: FastifyPluginAsync = async (fastify) => {
       const { oracle, question, ...body } = request.body;
       // A market question: its words, its Yes/No and its clock are the API's.
       const market = oracle ? await prepareMarketQuestion(oracle) : null;
-      const game = await createGame(stream, dbUser._id, {
-        ...body,
-        question: market ? market.question : question!,
-        outcomes: market ? ["Yes", "No"] : body.outcomes,
-        market: market ? { oracle: market.oracle, closesAt: market.closesAt } : null,
-      });
+      let game;
+      try {
+        game = await createGame(stream, dbUser._id, {
+          ...body,
+          question: market ? market.question : question!,
+          outcomes: market ? ["Yes", "No"] : body.outcomes,
+          market: market ? { oracle: market.oracle, closesAt: market.closesAt } : null,
+        });
+      } catch (error) {
+        // A raffle or quiz prize comes out of the host's own points.
+        if (error instanceof InsufficientPointsError) throw new ApiError(402, "You don't have enough points for that prize", "INSUFFICIENT_POINTS");
+        throw error;
+      }
       return { success: true, data: { game: await toGameView(game) } };
     },
   );
@@ -274,7 +281,7 @@ export const gameRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     "/user/me/points/redeem",
     {
-      schema: { tags: ["Games"], summary: "Turn points into wallet money (1,000 pts = $1)", security: [{ bearerAuth: [] }], body: z.object({ points: z.number().int().min(1).max(1_000_000) }) },
+      schema: { tags: ["Games"], summary: "Turn points into wallet money (5,000 pts = $1)", security: [{ bearerAuth: [] }], body: z.object({ points: z.number().int().min(1).max(1_000_000) }) },
       config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
     },
     async (request) => {

@@ -25,6 +25,7 @@ vi.mock("../src/models.js", () => ({
           (g.closesAt as Date).getTime() <= q.closesAt.$lte.getTime(),
       ),
     findOneAndUpdate: async () => null,
+    updateOne: async () => ({ modifiedCount: 1 }),
   },
   GameEntry: {
     exists: async (q: { gameId: unknown; userId: unknown }) =>

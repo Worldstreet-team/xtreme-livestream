@@ -21,7 +21,7 @@ import styles from "./rewards.module.css";
  * dark ground and Level up on paper (owner, 2026-09-27: "make the other
  * section white back in the rewards"); every piece has both tones (`T`).
  * Everything is the real system: points for watching, chatting and calling
- * it, never from a card; 1,000 pts = $1 into the wallet.
+ * it, never from a card; 5,000 pts = $1 into the wallet.
  *
  * Each card has a small story that plays once as its half comes into view
  * (rewards.module.css). Without JS or with reduced motion it's all at rest.
@@ -252,9 +252,9 @@ function CashOut({ tone, play }: { tone: Tone; play: boolean }) {
         <Wallet size={17} className={t.accent} />
       </div>
       <span className={cn("font-money text-[30px] leading-none tracking-[-0.03em]", t.ink)}>
-        <Count to={18400} on={play} at={350} ms={1300} /> <span className={cn("text-[15px]", t.muted)}>pts</span>
+        <Count to={90000} on={play} at={350} ms={1300} /> <span className={cn("text-[15px]", t.muted)}>pts</span>
       </span>
-      <span className={cn("text-[13px]", t.muted)}>1,000 pts = $1 · into your wallet</span>
+      <span className={cn("text-[13px]", t.muted)}>5,000 pts = $1 · into your wallet</span>
       <div className={cn("relative mt-1 h-1.5 rounded-full", t.track)}>
         <div className={cn(styles.fill, "absolute inset-y-0 left-0 w-[90%] rounded-full bg-ember")} style={vars({ "--at": "700ms" })} />
         <span className={cn(styles.thumb, "absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ember bg-white")} style={{ left: "90%" }} />
@@ -367,7 +367,7 @@ export function RewardsBand() {
         phone={{
           eyebrow: "For the room / Rewards",
           title: "Get rewarded for showing up.",
-          line: "Watch, chat and call the moment to earn points. Keep your streak, clear the day's quests, climb levels, and cash out: every 1,000 points is $1 in your wallet.",
+          line: "Watch, chat and call the moment to earn points. Keep your streak, clear the day's quests, climb levels, and cash out: every 5,000 points is $1 in your wallet.",
         }}
       >
         {(play) => (

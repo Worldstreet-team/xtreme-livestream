@@ -141,7 +141,7 @@ export const TOURS: Tour[] = [
         target: "nav-wallet",
         title: "Back the rooms you love",
         // "calling it" read as phone calls next to the Messages step; predicting is what earns.
-        line: "Gifts pay creators real money. Watching, chatting and predicting earn you points: 1,000 points is $1.",
+        line: "Gifts pay creators real money. Watching, chatting and predicting earn you points: 5,000 points is $1.",
         // A phone keeps the wallet in the menu.
         phone: { target: "account-menu" },
       },
@@ -326,7 +326,7 @@ export const TOURS: Tour[] = [
         scene: "coin",
         target: "wallet-points",
         title: "Points turn into cash",
-        line: "Every 1,000 points you earn is $1. Cash them in from Rewards.",
+        line: "Every 5,000 points you earn is $1. Cash them in from Rewards.",
       },
       {
         scene: "calendar",
@@ -358,7 +358,7 @@ export const TOURS: Tour[] = [
         scene: "coin",
         target: "rewards-redeem",
         title: "Cash out when you're ready",
-        line: "1,000 points is $1, straight into your wallet.",
+        line: "5,000 points is $1, straight into your wallet.",
       },
     ],
   },

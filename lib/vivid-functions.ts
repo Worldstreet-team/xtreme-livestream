@@ -654,7 +654,7 @@ export const getCreatorEarnings = serverStub(
 
 export const getPoints = serverStub(
   "getPoints",
-  "The user's points: balance, watch streak, recent ledger, and the rules for redeeming points to the wallet (1,000 points = $1). Read-only — redeeming is done on the Rewards page.",
+  "The user's points: balance, watch streak, recent ledger, and the rules for redeeming points to the wallet (5,000 points = $1). Read-only — redeeming is done on the Rewards page.",
   buildParameters({}),
 )
 

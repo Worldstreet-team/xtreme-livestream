@@ -3,7 +3,7 @@ import type { MarketOracleView } from "@xtreme/contracts";
 import { ChatMessage, Game, GameEntry, Stream, User, WatchSession, type GameType, type IGame, type IStream } from "./models.js";
 import { sendRoomData } from "./livekit.js";
 import { ORACLE_GIVE_UP_MS, ORACLE_READY_MS, ORACLE_RETRY_MS, priceAt } from "./market-oracle.js";
-import { awardPoints } from "./points.js";
+import { awardPoints, cappedToday } from "./points.js";
 import { audit } from "./rewards.js";
 
 /**
@@ -14,7 +14,13 @@ import { audit } from "./rewards.js";
  *  - raffle      viewers enter (free, or a ticket in points); the host draws
  *                N winners who split the tickets plus a prize.
  *  - quiz        viewers pick an answer, no stake; when the window closes the
- *                right answer is revealed and every correct entry is paid.
+ *                right answer is revealed and the correct entries split the prize.
+ *
+ * A raffle or quiz prize comes out of the host's own points when the game
+ * opens (held on the game, given back if nobody wins it or the game is
+ * called off). Points are never made out of nothing by a host: before
+ * 2026-12-02 a prize was minted, so a host could farm up to 10,000 points
+ * a game onto friends.
  *
  * Plus drops: every so often a random viewer who has been watching a while
  * gets points, announced in chat. The server locks windows, holds stakes,
@@ -24,6 +30,8 @@ import { audit } from "./rewards.js";
 export const MIN_STAKE = 10;
 export const MAX_STAKE = 5000;
 export const DROP_POINTS = 50;
+/** Drops one person can catch in a (UTC) day, across every room. */
+export const DROP_DAILY_CAP = 3;
 export const DROP_EVERY_MS = 20 * 60_000;
 export const DROP_MIN_WATCH_MS = 20 * 60_000;
 /**
@@ -166,23 +174,37 @@ export async function createGame(stream: IStream, hostId: mongoose.Types.ObjectI
     input.type === "raffle"
       ? [{ id: "ticket", label: "Ticket", points: 0, entries: 0 }]
       : input.outcomes.map((label, i) => ({ id: idAt(i), label, points: 0, entries: 0 }));
-  const game = await Game.create({
-    streamId: stream._id,
-    hostId,
-    type: input.type,
-    status: "open",
-    question: input.question,
-    outcomes,
-    closesAt: input.market?.closesAt ?? new Date(Date.now() + input.durationSec * 1000),
-    ticketPoints: input.type === "raffle" ? input.ticketPoints : 0,
-    winnersCount: input.type === "raffle" ? Math.max(1, input.winnersCount) : 1,
-    prizePoints: input.market ? 0 : input.prizePoints,
-    correctOutcome:
-      input.type === "quiz" && input.correctIndex !== null && input.correctIndex < input.outcomes.length ? idAt(input.correctIndex) : null,
-    // A market question is a vote whatever the body asked for (see isVote).
-    voteOnly: input.type === "prediction" && (Boolean(input.voteOnly) || Boolean(input.market)),
-    oracle: input.type === "prediction" && input.market ? { ...input.market.oracle, price: null, failed: null } : null,
-  });
+  // A raffle or quiz prize leaves the host's balance before the game
+  // exists, so a game nobody can pay for never opens.
+  const prizePoints = input.market || input.type === "prediction" ? 0 : input.prizePoints;
+  const gameId = new mongoose.Types.ObjectId();
+  if (prizePoints > 0) await awardPoints(hostId, -prizePoints, "prize_escrow", gameId); // throws InsufficientPointsError
+  let game: IGame;
+  try {
+    game = await Game.create({
+      _id: gameId,
+      streamId: stream._id,
+      hostId,
+      type: input.type,
+      status: "open",
+      question: input.question,
+      outcomes,
+      closesAt: input.market?.closesAt ?? new Date(Date.now() + input.durationSec * 1000),
+      ticketPoints: input.type === "raffle" ? input.ticketPoints : 0,
+      winnersCount: input.type === "raffle" ? Math.max(1, input.winnersCount) : 1,
+      // Only a raffle or a quiz has a prize; a prediction's pot is its stakes.
+      prizePoints,
+      prizeHeld: prizePoints > 0,
+      correctOutcome:
+        input.type === "quiz" && input.correctIndex !== null && input.correctIndex < input.outcomes.length ? idAt(input.correctIndex) : null,
+      // A market question is a vote whatever the body asked for (see isVote).
+      voteOnly: input.type === "prediction" && (Boolean(input.voteOnly) || Boolean(input.market)),
+      oracle: input.type === "prediction" && input.market ? { ...input.market.oracle, price: null, failed: null } : null,
+    });
+  } catch (error) {
+    if (prizePoints > 0) await awardPoints(hostId, prizePoints, "prize_refund", gameId).catch(() => {});
+    throw error;
+  }
   await fanOutGame(game, stream);
   return game;
 }
@@ -226,10 +248,28 @@ export async function enterGame(game: IGame, userId: mongoose.Types.ObjectId, ou
  * A market question is settled by the market alone (`via: "market"`, the
  * game sweep): not the host, not a moderator, not any caller added later.
  */
+/**
+ * Settling and calling off both pay out, so only one of them ever runs on a
+ * game: the first to claim it (settledAt, atomically) wins, and a second
+ * call — the host's Cancel racing the quiz's own close, say — gets nothing.
+ * A claim older than ten minutes (a crash mid-way) can be taken again.
+ */
+async function claimGame(game: IGame) {
+  const stale = new Date(Date.now() - 10 * 60_000);
+  const res = await Game.updateOne(
+    { _id: game._id, status: { $in: ["open", "locked"] }, $or: [{ settledAt: null }, { settledAt: { $lt: stale } }] },
+    { $set: { settledAt: new Date() } },
+  );
+  return res.modifiedCount === 1;
+}
+
 export async function settleGame(game: IGame, winningOutcome: string | null, settlerId?: mongoose.Types.ObjectId, via?: "market") {
   if (!["open", "locked"].includes(game.status)) throw new Error("NOT_SETTLEABLE");
   if (game.oracle && via !== "market") throw new Error("SETTLES_ITSELF");
   if (settlerId && (await GameEntry.exists({ gameId: game._id, userId: settlerId }))) throw new Error("SETTLER_ENTERED");
+  if (game.type === "prediction" && (!winningOutcome || !game.outcomes.some((o) => o.id === winningOutcome))) throw new Error("BAD_OUTCOME");
+  if (game.type === "quiz" && !game.correctOutcome) throw new Error("BAD_OUTCOME");
+  if (!(await claimGame(game))) throw new Error("NOT_SETTLEABLE");
   const ref = game._id as mongoose.Types.ObjectId;
 
   if (game.type === "prediction") {
@@ -270,18 +310,24 @@ export async function settleGame(game: IGame, winningOutcome: string | null, set
         await GameEntry.updateOne({ _id: e._id }, { $set: { wonPoints: prize } });
       }
     }
+    // Whatever of the host's prize wasn't paid out (nobody entered, or the
+    // split's rounding) goes back to them.
+    await returnPrize(game, Math.min(game.prizePoints, game.poolPoints + game.prizePoints - prize * drawn.length));
     game.winners = drawn.map((e) => e.userId);
     game.winningOutcome = "ticket";
   } else {
     const correct = game.correctOutcome;
     if (!correct) throw new Error("BAD_OUTCOME");
     const right = await GameEntry.find({ gameId: game._id, outcome: correct });
+    // The prize is split among the right answers, never paid to each.
+    const share = right.length > 0 ? Math.floor(game.prizePoints / right.length) : 0;
     for (const e of right) {
-      if (game.prizePoints > 0) {
-        await awardPoints(e.userId, game.prizePoints, "quiz_win", ref);
-        await GameEntry.updateOne({ _id: e._id }, { $set: { wonPoints: game.prizePoints } });
+      if (share > 0) {
+        await awardPoints(e.userId, share, "quiz_win", ref);
+        await GameEntry.updateOne({ _id: e._id }, { $set: { wonPoints: share } });
       }
     }
+    await returnPrize(game, game.prizePoints - share * right.length);
     game.winningOutcome = correct;
     game.winners = right.map((e) => e.userId).slice(0, 5);
   }
@@ -293,11 +339,22 @@ export async function settleGame(game: IGame, winningOutcome: string | null, set
   return game;
 }
 
+/** Give the host back what's left of the prize they put up. */
+async function returnPrize(game: IGame, points: number) {
+  // A game opened before prizes were held never took the host's points.
+  if (points <= 0 || !game.prizeHeld) return;
+  await awardPoints(game.hostId, points, "prize_refund", game._id as mongoose.Types.ObjectId).catch((e) =>
+    console.error("could not return a prize to the host of", String(game._id), e),
+  );
+}
+
 export async function cancelGame(game: IGame) {
   if (!["open", "locked"].includes(game.status)) throw new Error("NOT_CANCELLABLE");
+  if (!(await claimGame(game))) throw new Error("NOT_CANCELLABLE");
   for (const e of await GameEntry.find({ gameId: game._id })) {
     if (e.stakePoints > 0) await awardPoints(e.userId, e.stakePoints, "game_refund", game._id as mongoose.Types.ObjectId).catch(() => {});
   }
+  await returnPrize(game, game.prizePoints);
   game.status = "cancelled";
   game.settledAt = new Date();
   await game.save();
@@ -416,14 +473,19 @@ export function startGameSweep() {
 export function startDropSweep() {
   const tick = async () => {
     const live = await Stream.find({ isLive: true, practice: { $ne: true } }).select("_id livekitRoomName").lean();
+    // Three a day each, across every room: a lone viewer in a quiet room
+    // (or with five quiet rooms open) used to catch every drop going.
+    const capped = [...(await cappedToday("drop", DROP_DAILY_CAP))].map((id) => new mongoose.Types.ObjectId(id));
     for (const s of live) {
       const eligible = await WatchSession.aggregate<{ _id: mongoose.Types.ObjectId }>([
-        { $match: { streamId: s._id, leftAt: null, joinedAt: { $lte: new Date(Date.now() - DROP_MIN_WATCH_MS) } } },
+        { $match: { streamId: s._id, leftAt: null, joinedAt: { $lte: new Date(Date.now() - DROP_MIN_WATCH_MS) }, userId: { $nin: capped } } },
         { $group: { _id: "$userId" } },
         { $sample: { size: 1 } },
       ]);
       const winnerId = eligible[0]?._id;
       if (!winnerId) continue;
+      // One drop a person a round, however many rooms they're sitting in.
+      capped.push(winnerId);
       const winner = await User.findById(winnerId).select("username avatar").lean();
       if (!winner) continue;
       try {

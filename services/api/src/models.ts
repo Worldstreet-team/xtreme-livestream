@@ -1331,6 +1331,9 @@ export type PointsReason =
   | "raffle_win"
   | "quiz_win"
   | "redeem"
+  | "redeem_refund"
+  | "prize_escrow"
+  | "prize_refund"
   | "quest"
   | "adjust";
 
@@ -1412,6 +1415,8 @@ export interface IGame extends Document {
   /** Raffle: how many tickets are drawn. Quiz: points per correct answer. */
   winnersCount: number;
   prizePoints: number;
+  /** The prize came out of the host's balance (every game since 2026-12-02), so what's unpaid goes back to them. */
+  prizeHeld: boolean;
   /** Quiz: the right answer, set at creation, never sent to viewers before settlement. */
   correctOutcome: string | null;
   /** Raffle: who was drawn. */
@@ -1441,6 +1446,7 @@ const gameSchema = new Schema<IGame>(
     ticketPoints: { type: Number, default: 0 },
     winnersCount: { type: Number, default: 1 },
     prizePoints: { type: Number, default: 0 },
+    prizeHeld: { type: Boolean, default: false },
     correctOutcome: { type: String, default: null },
     winners: { type: [Schema.Types.ObjectId], default: [] },
     voteOnly: { type: Boolean, default: false },
@@ -1534,6 +1540,8 @@ export interface IPayout extends Document {
   attempts: number;
   lastError: string;
   paidAt: Date | null;
+  /** When a failed cash-out's points went back (set once, atomically, so they never go back twice). */
+  pointsReturnedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -1550,6 +1558,7 @@ const payoutSchema = new Schema<IPayout>(
     attempts: { type: Number, default: 0 },
     lastError: { type: String, default: "" },
     paidAt: { type: Date, default: null },
+    pointsReturnedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

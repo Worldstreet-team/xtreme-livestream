@@ -74,7 +74,7 @@ export function PlayPanel({ game, onChange }: { game: GameView; onChange: (g: Ga
   const potLabel = isRaffle
     ? `${formatPoints(game.poolPoints + game.prizePoints)} pts pot · ${game.entries} in`
     : isQuiz
-      ? `${formatPoints(game.prizePoints)} pts each · ${game.entries} in`
+      ? `${formatPoints(game.prizePoints)} pts to split · ${game.entries} in`
       : isVote
         ? `No stakes · ${game.entries} voted`
         : `${formatPoints(game.poolPoints)} pts · ${game.entries} in`;

@@ -1,6 +1,22 @@
 import mongoose from "mongoose";
 import { PointsLedger, User, WatchSession, type PointsReason } from "./models.js";
 
+/** Midnight UTC today — the day the daily caps count in. */
+export function startOfUtcDay(now = new Date()) {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/** Users who have had `cap` or more ledger rows of `reason` today. */
+export async function cappedToday(reason: PointsReason, cap: number, userIds?: mongoose.Types.ObjectId[]) {
+  const rows = await PointsLedger.aggregate<{ _id: mongoose.Types.ObjectId }>([
+    { $match: { reason, createdAt: { $gte: startOfUtcDay() }, ...(userIds ? { userId: { $in: userIds } } : {}) } },
+    { $group: { _id: "$userId", n: { $sum: 1 } } },
+    { $match: { n: { $gte: cap } } },
+    { $project: { _id: 1 } },
+  ]);
+  return new Set(rows.map((r) => String(r._id)));
+}
+
 /**
  * Points: the reward currency. Earned by watching and by winning games,
  * spent on stakes, never bought. Every movement is one atomic balance
@@ -12,6 +28,8 @@ export const WELCOME_POINTS = 200;
 /** Paid to every viewer with an open session on a live stream, per drip. */
 export const DRIP_POINTS = 5;
 export const DRIP_EVERY_MS = 10 * 60_000;
+/** Drips per person per (UTC) day: four hours of watching, 120 points. */
+export const DRIP_DAILY_CAP = 24;
 /** First watch of the day, growing with consecutive days (capped). */
 export const STREAK_BASE = 20;
 export const STREAK_STEP = 5;
@@ -71,12 +89,15 @@ export function startWatchDrip() {
       { $limit: 5000 },
     ]);
     if (open.length === 0) return;
+    // Four hours a day earns; a tab left open all day doesn't keep earning.
+    const capped = await cappedToday("watch", DRIP_DAILY_CAP, open.map((o) => o._id));
     const today = dayKey();
     const yesterday = dayKey(new Date(Date.now() - 86_400_000));
     const users = await User.find({ _id: { $in: open.map((o) => o._id) } })
       .select("lastWatchDay watchStreakDays")
       .lean();
     for (const u of users) {
+      if (capped.has(String(u._id))) continue;
       try {
         await awardPoints(u._id as mongoose.Types.ObjectId, DRIP_POINTS, "watch");
         if (u.lastWatchDay !== today) {

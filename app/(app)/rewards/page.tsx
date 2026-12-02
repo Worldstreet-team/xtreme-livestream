@@ -619,7 +619,7 @@ function RedeemTile({ balance, rules, waiting, onDone }: { balance: number; rule
       )}
       <RewardArt variant="value" className="-right-6 -bottom-5 w-32 md:-right-7 md:-bottom-8 md:w-44" />
       <p className="relative mt-auto min-h-28 pt-5 pr-20 text-[12.5px] leading-relaxed text-muted-foreground/80 md:pr-28">
-        In thousands, from {formatPoints(rules.minPoints)} · up to {formatPoints(rules.dailyCapPoints)} a day · once your account is {rules.minAccountAgeDays} days old.
+        In steps of {formatPoints(rules.pointsPerUsd)}, from {formatPoints(rules.minPoints)} · up to {formatPoints(rules.dailyCapPoints)} a day · once your account is {rules.minAccountAgeDays} days old.
         {!rules.treasuryReady && " Payouts queue until the treasury is connected."}
       </p>
     </section>

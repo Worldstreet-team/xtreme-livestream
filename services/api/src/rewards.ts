@@ -11,11 +11,16 @@ import { creditWallet, isTreasuryConfigured } from "./wallet.js";
  * moment it is.
  */
 
-/** 1,000 points = $1. */
-export const POINTS_PER_USD = 1000;
-export const MIN_REDEEM_POINTS = 5000;
-/** Per user, per rolling day. */
-export const DAILY_REDEEM_CAP_POINTS = 20_000;
+/**
+ * 5,000 points = $1, so the first $5 takes an active viewer weeks, not days
+ * (owner, 2026-12-02: was 1,000 = $1 and viewers reached $5 in about two
+ * weeks). Payouts already made keep the dollars they were made for.
+ */
+export const POINTS_PER_USD = 5000;
+/** $5. */
+export const MIN_REDEEM_POINTS = 25_000;
+/** Per user, per rolling day: $20. */
+export const DAILY_REDEEM_CAP_POINTS = 100_000;
 export const MIN_ACCOUNT_AGE_MS = 7 * 86_400_000;
 
 export class RedeemError extends Error {
@@ -33,6 +38,33 @@ export class RedeemError extends Error {
 export { audit } from "./audit.js";
 import { audit } from "./audit.js";
 
+/**
+ * The wallet answers that are worth waiting out: not set up yet, not
+ * reachable, or the treasury short of money. Those stay pending for the
+ * sweep; anything else is a hard failure.
+ */
+// UNKNOWN is an answer we couldn't read (a proxy's error page, say): the
+// charge may have gone through, so it's retried under the same idempotency
+// key rather than refunded.
+const RETRYABLE = new Set(["NOT_CONFIGURED", "UNREACHABLE", "INSUFFICIENT_BALANCE", "UNKNOWN"]);
+
+/**
+ * A cash-out that failed for good gives its points back, so a refusal
+ * never costs the viewer anything. Only ever called on the move to failed.
+ */
+async function returnPoints(payout: IPayout) {
+  if (payout.kind !== "points_redemption" || payout.points <= 0) return;
+  // Claim the return first: two attempts racing to "failed" return once.
+  const claimed = await Payout.updateOne({ _id: payout._id, pointsReturnedAt: null }, { $set: { pointsReturnedAt: new Date() } });
+  if (claimed.modifiedCount !== 1) return;
+  try {
+    await awardPoints(payout.userId, payout.points, "redeem_refund", payout._id as mongoose.Types.ObjectId);
+    await audit(payout.userId, "points.redeem_refund", "payout", payout._id as mongoose.Types.ObjectId, { points: payout.points, error: payout.lastError });
+  } catch (error) {
+    console.error("could not return points for payout", String(payout._id), error);
+  }
+}
+
 /** Try the wallet for one payout row; records the outcome either way. */
 export async function attemptPayout(payout: IPayout) {
   const user = await User.findById(payout.userId).select("authUserId username").lean();
@@ -40,6 +72,7 @@ export async function attemptPayout(payout: IPayout) {
     payout.status = "failed";
     payout.lastError = "user has no auth id";
     await payout.save();
+    await returnPoints(payout);
     return payout;
   }
   payout.attempts += 1;
@@ -63,12 +96,13 @@ export async function attemptPayout(payout: IPayout) {
     payout.paidAt = new Date();
     payout.lastError = "";
   } else {
-    // Not configured or unreachable: stays pending for the sweep. Anything
-    // else the wallet refuses outright is a hard failure to look at.
-    payout.status = result.code === "NOT_CONFIGURED" || result.code === "UNREACHABLE" ? "pending" : "failed";
+    // Worth waiting out: stays pending for the sweep. Anything else the
+    // wallet refuses outright is a hard failure, and the points go back.
+    payout.status = RETRYABLE.has(result.code) ? "pending" : "failed";
     payout.lastError = `${result.code}: ${result.message}`;
   }
   await payout.save();
+  if (payout.status === "failed") await returnPoints(payout);
   return payout;
 }
 

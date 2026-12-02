@@ -119,7 +119,7 @@ export function GamesPanel({
           </span>
           <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums">
             <Coins size={11} weight="fill" className="text-amber-300" />
-            {isRaffle ? formatPoints(game.poolPoints + game.prizePoints) : isQuiz ? `${formatPoints(game.prizePoints)} each` : game.voteOnly ? "Vote" : formatPoints(game.poolPoints)} · {game.entries} in
+            {isRaffle ? formatPoints(game.poolPoints + game.prizePoints) : isQuiz ? `${formatPoints(game.prizePoints)} to split` : game.voteOnly ? "Vote" : formatPoints(game.poolPoints)} · {game.entries} in
           </span>
           <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums", game.status === "open" ? "bg-white text-neutral-950" : "bg-white/[0.1] text-muted-foreground")}>
             {game.status === "open" ? formatClock(left) : "Locked"}
@@ -283,7 +283,7 @@ export function GamesPanel({
               )}
               {type !== "prediction" && (
                 <label className="mt-2 block text-[11px] text-muted-foreground">
-                  {type === "raffle" ? "Prize added to the pot (pts)" : "Points per correct answer"}
+                  {type === "raffle" ? "Prize for the pot, from your points" : "Prize split among right answers, from your points"}
                   <input type="number" min={0} max={10000} value={prize} onChange={(e) => setPrize(Math.max(0, Number(e.target.value) || 0))} className="mt-1 h-8 w-full rounded-sm bg-white/[0.06] px-2.5 text-sm text-foreground outline-none focus:bg-white/[0.09]" />
                 </label>
               )}

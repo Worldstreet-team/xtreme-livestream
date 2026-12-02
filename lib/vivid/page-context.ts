@@ -75,7 +75,7 @@ export const PAGE_CONTEXT: Record<string, PageInfo> = {
   "/rewards": {
     name: "Rewards",
     summary:
-      "Points: the balance, watch streak, and a redeem control that turns points into wallet dollars in 1,000-point steps (1,000 points = $1), with the payout rules and history.",
+      "Points: the balance, watch streak, and a redeem control that turns points into wallet dollars in 5,000-point steps (5,000 points = $1), with the payout rules and history.",
     actions: "Redeem points to the wallet.",
   },
   "/settings": {
