@@ -334,7 +334,7 @@ export async function questViews(userId: UserId, now = new Date()): Promise<Ques
 /** Every point ever earned (refunds and adjustments aside) — the XP behind levels. */
 export async function lifetimePoints(userId: UserId) {
   const r = await PointsLedger.aggregate<{ _id: null; total: number }>([
-    { $match: { userId, delta: { $gt: 0 }, reason: { $nin: ["game_refund", "adjust"] } } },
+    { $match: { userId, delta: { $gt: 0 }, reason: { $nin: ["game_refund", "adjust", "rate_conversion", "redeem_refund", "prize_refund"] } } },
     { $group: { _id: null, total: { $sum: "$delta" } } },
   ]);
   return r[0]?.total ?? 0;

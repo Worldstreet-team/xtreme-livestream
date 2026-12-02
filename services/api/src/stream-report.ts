@@ -21,7 +21,7 @@ const WEEK_MS = 7 * 86_400_000;
 /** How far back a streak is counted. A year of weeks in a row is plenty to say. */
 const STREAK_WEEKS = 53;
 /** Points that aren't earnings: a refunded stake, an admin's adjustment. */
-const NOT_EARNED = ["game_refund", "adjust"];
+const NOT_EARNED = ["game_refund", "adjust", "rate_conversion", "redeem_refund", "prize_refund"];
 
 export type ReportTone = "good" | "quiet" | "practice";
 

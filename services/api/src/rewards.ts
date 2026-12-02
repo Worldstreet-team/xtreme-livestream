@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { Payout, User, type IBattle, type IPayout, type PayoutKind } from "./models.js";
+import { Payout, PointsLedger, User, type IBattle, type IPayout, type PayoutKind } from "./models.js";
 import { awardPoints, InsufficientPointsError } from "./points.js";
 import { creditWallet, isTreasuryConfigured } from "./wallet.js";
 
@@ -17,6 +17,8 @@ import { creditWallet, isTreasuryConfigured } from "./wallet.js";
  * weeks). Payouts already made keep the dollars they were made for.
  */
 export const POINTS_PER_USD = 5000;
+/** The rate before 2026-12-02. */
+export const OLD_POINTS_PER_USD = 1000;
 /** $5. */
 export const MIN_REDEEM_POINTS = 25_000;
 /** Per user, per rolling day: $20. */
@@ -171,6 +173,58 @@ export async function payBattleBonus(
     out.push(payout);
   }
   return out;
+}
+
+/**
+ * The rate change keeps what people already had (owner, 2026-12-02: "leave
+ * their balance they've won"): every balance from before the change is
+ * multiplied by 5,000 / 1,000, so it's worth the same dollars, and only
+ * points earned afterwards go at the new rate. Runs once at boot. Each
+ * user is converted in one atomic update guarded by a flag, so a re-run, a
+ * second instance or points landing mid-way never converts anyone twice.
+ * Accounts made after the change started are never touched. The ledger row
+ * doesn't count toward levels (quests.ts).
+ */
+export const RATE_CONVERSION_ID = "points-rate-1000-to-5000";
+
+export async function convertBalancesToNewRate() {
+  const db = mongoose.connection.db;
+  if (!db) return 0;
+  const marks = db.collection<{ _id: string; startedAt: Date; doneAt: Date | null; users?: number }>("migrations");
+  let mark = await marks.findOne({ _id: RATE_CONVERSION_ID });
+  if (mark?.doneAt) return 0;
+  if (!mark) {
+    await marks.insertOne({ _id: RATE_CONVERSION_ID, startedAt: new Date(), doneAt: null }).catch(() => {});
+    mark = await marks.findOne({ _id: RATE_CONVERSION_ID });
+  }
+  const factor = POINTS_PER_USD / OLD_POINTS_PER_USD;
+  const startedAt = mark?.startedAt ?? new Date();
+  let converted = 0;
+  const users = User.find({ pointsBalance: { $gt: 0 }, pointsRateConverted: { $ne: true }, createdAt: { $lt: startedAt } })
+    .select("_id")
+    .lean()
+    .cursor();
+  for await (const u of users) {
+    const before = await User.findOneAndUpdate(
+      { _id: u._id, pointsRateConverted: { $ne: true } },
+      [{ $set: { pointsRateConverted: true, pointsBalance: { $multiply: ["$pointsBalance", factor] } } }],
+      { new: false, updatePipeline: true },
+    )
+      .select("pointsBalance")
+      .lean();
+    if (!before || before.pointsBalance <= 0) continue;
+    await PointsLedger.create({
+      userId: u._id,
+      delta: before.pointsBalance * (factor - 1),
+      balanceAfter: before.pointsBalance * factor,
+      reason: "rate_conversion",
+      refId: null,
+    });
+    converted += 1;
+  }
+  await marks.updateOne({ _id: RATE_CONVERSION_ID }, { $set: { doneAt: new Date(), users: converted } });
+  console.log(`points rate conversion: ${converted} balances carried over at x${factor}`);
+  return converted;
 }
 
 /** Every five minutes: pay whatever is still pending, once the treasury is there. */

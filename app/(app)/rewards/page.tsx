@@ -111,6 +111,10 @@ const REASON: Record<string, { label: string; icon: typeof Coins }> = {
   quiz_win: { label: "Quiz right", icon: Sparkle },
   quest: { label: "Quest claimed", icon: Crown },
   redeem: { label: "Cashed out", icon: Wallet },
+  redeem_refund: { label: "Cash-out returned", icon: Wallet },
+  prize_escrow: { label: "Prize you put up", icon: Gift },
+  prize_refund: { label: "Prize returned", icon: Gift },
+  rate_conversion: { label: "Kept your balance's value (new rate)", icon: Coins },
   adjust: { label: "Adjustment", icon: Coins },
 };
 

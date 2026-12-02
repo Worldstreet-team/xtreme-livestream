@@ -71,6 +71,8 @@ export interface IUser extends Document {
   earningsUsdMinor: number;
   /** Reward points: earned by watching and playing, spent on stakes. Never purchasable. */
   pointsBalance: number;
+  /** The balance was carried over to 5,000 pts = $1 (×5, value kept) — once, 2026-12. */
+  pointsRateConverted: boolean;
   /** YYYY-MM-DD of the last day a watch bonus was paid — drives the daily streak. */
   lastWatchDay: string;
   watchStreakDays: number;
@@ -216,6 +218,7 @@ const userSchema = new Schema<IUser>(
     },
     earningsUsdMinor: { type: Number, default: 0, min: 0 },
     pointsBalance: { type: Number, default: 0, min: 0 },
+    pointsRateConverted: { type: Boolean, default: false },
     lastWatchDay: { type: String, default: "" },
     watchStreakDays: { type: Number, default: 0 },
     brand: {
@@ -1334,6 +1337,7 @@ export type PointsReason =
   | "redeem_refund"
   | "prize_escrow"
   | "prize_refund"
+  | "rate_conversion"
   | "quest"
   | "adjust";
 

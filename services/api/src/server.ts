@@ -11,7 +11,7 @@ import { startGuestReconcile } from "./routes/webhooks.js";
 import { startDropSweep, startGameSweep } from "./games.js";
 import { startMarketAlertSweep } from "./market-alerts.js";
 import { startWatchDrip } from "./points.js";
-import { startPayoutSweep } from "./rewards.js";
+import { convertBalancesToNewRate, startPayoutSweep } from "./rewards.js";
 import { startRequestSweep } from "./requests.js";
 import { startSponsorSweep } from "./sponsors.js";
 
@@ -58,6 +58,8 @@ try {
   startDropSweep();
   startPayoutSweep();
   startWatchDrip();
+  // Once: balances from before 5,000 pts = $1 keep their dollar value.
+  void convertBalancesToNewRate().catch((e) => app.log.error({ err: e }, "points rate conversion failed"));
 } catch (error) {
   app.log.fatal({ err: error }, "API failed to start");
   await disconnectDatabase();
