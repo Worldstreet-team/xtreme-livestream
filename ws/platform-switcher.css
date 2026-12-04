@@ -3,11 +3,11 @@
    WorldStreet platform switcher. Plain CSS, prefix .ws-switch-, no tokens needed.
    Tint per app: set --ws-switch-accent (focus, Ask Vivid, the hub tile) and optionally
    --ws-switch-ink (text on the accent) on the app or on .ws-switch. Each platform's own
-   colour comes inline from the list. Light by default; dark follows .dark, [data-theme="dark"]
-   or the OS when the page isn't forced light.
+   colour comes inline from the list. Light by default; dark follows the page's own theme marker.
    ========================================================================== */
 
-.ws-switch {
+.ws-switch,
+.ws-side {
   --_bg: #ffffff;
   --_wash: #fefce8;
   --_surface: #f5f5f4;
@@ -20,24 +20,15 @@
   font: inherit;
 }
 
-:is(.dark, [data-theme="dark"]) .ws-switch {
+/* Dark only when the PAGE is dark, never from the OS alone: a light app on a dark phone got a dark
+   pill on its white sidebar (Forex, 4 Dec). [data-ws-theme="platform"] is WorldSpace/Vsion's dark. */
+:is(.dark, [data-theme="dark"], [data-ws-theme="platform"]) :is(.ws-switch, .ws-side) {
   --_bg: #1c1917;
   --_wash: #1c1917;
   --_surface: #292524;
   --_fg: #fafaf9;
   --_muted: #a8a29e;
   --_line: rgb(255 255 255 / 0.08);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .ws-switch {
-    --_bg: #1c1917;
-    --_wash: #1c1917;
-    --_surface: #292524;
-    --_fg: #fafaf9;
-    --_muted: #a8a29e;
-    --_line: rgb(255 255 255 / 0.08);
-  }
 }
 
 .ws-switch--collapsed,
@@ -491,3 +482,76 @@
     transform: none;
   }
 }
+
+/* ==========================================================================
+   The shared sidebar (PlatformSidebar): WorldSpace's rail. Logo and name, the switcher pill,
+   the app's nav, a foot. Sizes follow WorldSpace's rail; colour from the theme marker and accent.
+   ========================================================================== */
+.ws-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 264px;
+  flex-shrink: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0 20px 0 16px;
+  border-right: 1px solid var(--_line);
+  background: var(--ws-side-bg, transparent);
+  color: var(--_fg);
+}
+.ws-side-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 8px 22px;
+  color: inherit;
+  text-decoration: none;
+}
+.ws-side-logo { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+.ws-side-name { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.ws-side .ws-side-switch { margin: 0 8px 12px; }
+.ws-side-nav { display: flex; flex: 1; flex-direction: column; gap: 2px; padding: 0 8px; }
+.ws-side-section { display: flex; flex-direction: column; gap: 2px; }
+.ws-side-label {
+  margin: 0;
+  padding: 18px 16px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--_fg);
+}
+.ws-side-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  color: var(--_fg);
+  font-size: 16px;
+  font-weight: 400;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.ws-side-item:hover { background: color-mix(in srgb, var(--_fg) 5%, transparent); }
+.ws-side-item:focus-visible { outline: 2px solid var(--ws-switch-accent, #eab308); outline-offset: 2px; }
+/* Active is bold with the icon in the app's colour, WorldSpace's "the active nav will just be bold". */
+.ws-side-item[data-active] { font-weight: 700; }
+.ws-side-item[data-active] .ws-side-icon { color: var(--ws-switch-accent, currentColor); }
+.ws-side-icon { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; flex-shrink: 0; }
+.ws-side-icon > svg { width: 22px; height: 22px; }
+.ws-side-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-side-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ws-switch-accent, #eab308);
+  color: var(--ws-switch-ink, #0c0a09);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+}
+.ws-side-foot { margin-top: 16px; padding: 0 8px 20px; }
