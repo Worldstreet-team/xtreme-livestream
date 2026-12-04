@@ -19,14 +19,12 @@ import {
   SidebarSimple,
   SealCheck,
   House,
-  SquaresFour,
-  CaretRight,
   CaretDown,
   ArrowClockwise,
   ChatCircleDots,
   ArrowUpRight,
 } from "@/components/icons";
-import { ECOSYSTEM } from "@/lib/ecosystem";
+import { PlatformSwitcher } from "@/ws/platform-switcher";
 import { Tip } from "@/components/ui/tip";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -289,24 +287,6 @@ export function Sidebar({
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
   const userRef = useRef<HTMLDivElement>(null);
-  const [appsAnchor, setAppsAnchor] = useState<DOMRect | null>(null);
-  const appsRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!appsAnchor) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (insideGlassPopover(t) || appsRef.current?.contains(t)) return;
-      setAppsAnchor(null);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setAppsAnchor(null);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [appsAnchor]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -430,6 +410,9 @@ export function Sidebar({
         </div>
 
         <div className={cn("flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-3 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10", narrow ? "px-2" : "px-3")}>
+          <div className="mb-3">
+            <PlatformSwitcher current="xtream" collapsed={narrow} />
+          </div>
           {/* Your broadcast, while you browse — or, after a reload, the
               stream waiting for you to pick it back up. */}
           <LiveSessionCard collapsed={narrow} />
@@ -453,62 +436,6 @@ export function Sidebar({
           <LiveRail collapsed={narrow} pathname={pathname} onNavigate={noop} />
 
           <div className="flex-1" />
-
-          {/* The rest of WorldStreet, behind one row — a panel of apps opens
-              beside the rail rather than a wall of tiles inside it. */}
-          <Tip label="WorldStreet apps" side="right" disabled={!narrow || Boolean(appsAnchor)}>
-          <button
-            ref={appsRef}
-            type="button"
-            onClick={(e) => {
-              // Read the rect now: React clears currentTarget once the handler returns.
-              const rect = e.currentTarget.getBoundingClientRect();
-              setAppsAnchor((open) => (open ? null : rect));
-            }}
-            aria-haspopup="dialog"
-            aria-expanded={Boolean(appsAnchor)}
-            aria-label={narrow ? "WorldStreet apps" : undefined}
-            className={cn(
-              "group mt-3 flex items-center gap-3 rounded-control py-2 transition-colors",
-              narrow ? "justify-center px-0 py-2.5" : "px-3.5",
-              appsAnchor ? "font-bold text-foreground" : "font-medium text-foreground/60 hover:text-foreground/90",
-            )}
-          >
-            <SquaresFour size={21} weight={appsAnchor ? "fill" : "regular"} className="shrink-0" aria-hidden />
-            {!narrow && (
-              <>
-                <span className="text-[16px]">WorldStreet apps</span>
-                <CaretRight size={13} weight="bold" className="ml-auto opacity-60" aria-hidden />
-              </>
-            )}
-          </button>
-          </Tip>
-          {appsAnchor && (
-            <GlassPopover anchor={appsAnchor} width={320} className="p-2">
-              <p className="px-2.5 pt-1.5 pb-2 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground/60 uppercase">More from WorldStreet</p>
-              <div className="grid gap-px">
-                {ECOSYSTEM.filter((app) => app.title !== "Vivid AI").map((app) => (
-                  <a
-                    key={app.title}
-                    href={app.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setAppsAnchor(null)}
-                    className="group/app flex items-center gap-3 rounded-control px-2.5 py-2 transition-colors hover:bg-tint/[0.05]"
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-control text-foreground">
-                      <app.icon size={18} weight="duotone" aria-hidden />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                      <span className="truncate text-[14px] font-semibold text-foreground">{app.title}</span>
-                      <span className="truncate text-[12px] text-muted-foreground">{app.description}</span>
-                    </span>
-                    <ArrowUpRight size={13} className="shrink-0 text-muted-foreground/50 opacity-0 transition-opacity group-hover/app:opacity-100" aria-hidden />
-                  </a>
-                ))}
-              </div>
-            </GlassPopover>
-          )}
 
         </div>
 
