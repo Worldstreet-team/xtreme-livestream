@@ -211,7 +211,7 @@ export function PlatformPanel({
         className={['ws-switch-panel', className].filter(Boolean).join(' ')}
       >
         <div className="ws-switch-head" aria-current="page">
-          <Chip p={cur} />
+          <Chip p={shown} />
           <span>
             <span className="ws-switch-muted">You&apos;re on</span>
             <span id={titleId} className="ws-switch-title">{cur?.name ?? current}</span>
@@ -260,6 +260,7 @@ export function PlatformSwitcher({
   side = 'bottom',
   variant = 'pill',
   align = 'start',
+  brand = 'current',
   className,
 }: {
   current?: string;
@@ -267,13 +268,16 @@ export function PlatformSwitcher({
   side?: 'bottom' | 'right';
   variant?: 'pill' | 'bar';
   align?: 'start' | 'end';
+  /** 'worldstreet': the pill shows WorldStreet, not the app, for a pill under the app's own logo. */
+  brand?: 'current' | 'worldstreet';
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const cur = WS_PLATFORMS.find((p) => p.id === current);
-  const name = cur?.name ?? current ?? 'WorldStreet';
+  const shown = brand === 'worldstreet' ? WS_PLATFORMS.find((p) => p.id === 'worldstreet') : cur;
+  const name = brand === 'worldstreet' ? 'WorldStreet' : shown?.name ?? current ?? 'WorldStreet';
   const bar = variant === 'bar';
   const cls = ['ws-switch', collapsed && 'ws-switch--collapsed', side === 'right' && 'ws-switch--right', bar && 'ws-switch--bar', align === 'end' && 'ws-switch--end', className].filter(Boolean).join(' ');
 

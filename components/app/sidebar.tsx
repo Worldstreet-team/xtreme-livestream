@@ -411,7 +411,7 @@ export function Sidebar({
 
         <div className={cn("flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-3 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10", narrow ? "px-2" : "px-3")}>
           <div className="mb-3">
-            <PlatformSwitcher current="xtream" collapsed={narrow} />
+            <PlatformSwitcher current="xtream" brand="worldstreet" collapsed={narrow} />
           </div>
           {/* Your broadcast, while you browse — or, after a reload, the
               stream waiting for you to pick it back up. */}

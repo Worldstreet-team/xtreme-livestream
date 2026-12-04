@@ -513,6 +513,7 @@
 .ws-side-logo { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
 .ws-side-name { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 .ws-side .ws-side-switch { margin: 0 8px 12px; }
+.ws-side-action { padding: 0 8px 12px; }
 .ws-side-nav { display: flex; flex: 1; flex-direction: column; gap: 2px; padding: 0 8px; }
 .ws-side-section { display: flex; flex-direction: column; gap: 2px; }
 .ws-side-label {

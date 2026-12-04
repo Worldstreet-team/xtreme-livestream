@@ -27,6 +27,7 @@ export function PlatformSidebar({
   current,
   sections,
   footer,
+  action,
   children,
   homeHref = '/',
   linkAs: L = 'a',
@@ -35,6 +36,8 @@ export function PlatformSidebar({
   current: string;
   sections: PlatformSidebarSection[];
   footer?: ReactNode;
+  /** The app's one primary action (New meeting, Go live), between the switcher and the nav. */
+  action?: ReactNode;
   /** Extra nav content after the sections (a CTA button, a promo card). */
   children?: ReactNode;
   homeHref?: string;
@@ -49,7 +52,8 @@ export function PlatformSidebar({
         {logo && <img src={logo} alt="" className="ws-side-logo" />}
         <span className="ws-side-name">{p?.name ?? current}</span>
       </L>
-      <PlatformSwitcher current={current} className="ws-side-switch" />
+      <PlatformSwitcher current={current} brand="worldstreet" className="ws-side-switch" />
+      {action && <div className="ws-side-action">{action}</div>}
       <nav className="ws-side-nav">
         {sections.map((s, i) => (
           <div key={s.label ?? i} className="ws-side-section">
