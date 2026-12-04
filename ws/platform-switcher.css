@@ -53,23 +53,27 @@
   gap: 10px;
   width: 100%;
   min-height: 44px;
-  padding: 6px 10px 6px 6px;
+  padding: 6px 8px;
   border: 0;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--_fg) 6%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  border-radius: 12px;
+  /* Quiet at rest, like a nav row: no box, so it sits in the sidebar. The glass shows on hover and while open. */
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--_line), inset 0 1px 0 rgb(255 255 255 / 0.08);
   transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .ws-switch-trigger:hover,
 .ws-switch-trigger[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--_fg) 10%, transparent);
+  background: color-mix(in srgb, var(--_fg) 7%, transparent);
+  box-shadow: inset 0 0 0 1px var(--_line);
+}
+
+.ws-switch-trigger:hover .ws-switch-caret,
+.ws-switch-trigger[aria-expanded="true"] .ws-switch-caret {
+  opacity: 1;
 }
 
 .ws-switch-trigger:active {
@@ -84,9 +88,6 @@
   justify-content: center;
   border-radius: 14px;
   background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
 }
 
 .ws-switch--collapsed .ws-switch-trigger:hover {
@@ -119,16 +120,17 @@
 }
 
 .ws-switch-trigger > .ws-switch-chip {
-  width: 32px;
-  height: 32px;
-  font-size: 18px;
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
 }
 
 .ws-switch-caret {
   display: flex;
-  font-size: 16px;
+  font-size: 14px;
   color: var(--_muted);
-  transition: transform 200ms ease;
+  opacity: 0.6;
+  transition: transform 200ms ease, opacity 180ms ease;
 }
 
 .ws-switch--bar .ws-switch-trigger[aria-expanded="true"] .ws-switch-caret {
@@ -151,10 +153,6 @@
   gap: 4px;
   padding: 0 6px 0 10px;
   border-radius: 12px;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
 }
 
 .ws-switch--bar .ws-switch-trigger:hover,
