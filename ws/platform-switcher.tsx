@@ -211,7 +211,7 @@ export function PlatformPanel({
         className={['ws-switch-panel', className].filter(Boolean).join(' ')}
       >
         <div className="ws-switch-head" aria-current="page">
-          <Chip p={shown} />
+          <Chip p={cur} />
           <span>
             <span className="ws-switch-muted">You&apos;re on</span>
             <span id={titleId} className="ws-switch-title">{cur?.name ?? current}</span>
@@ -302,7 +302,7 @@ export function PlatformSwitcher({
             </span>
           </>
         ) : (
-          <Chip p={cur} />
+          <Chip p={shown} />
         )}
         {!collapsed && !bar && (
           <>
