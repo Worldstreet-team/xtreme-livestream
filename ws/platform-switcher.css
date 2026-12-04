@@ -199,6 +199,18 @@
   color: var(--ws-switch-ink, #0c0a09);
 }
 
+/* A real platform logo keeps its own colours, so its chip goes quiet. */
+.ws-switch-chip[data-logo] {
+  background: color-mix(in srgb, var(--_fg, currentColor) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--_fg, currentColor) 9%, transparent);
+}
+
+.ws-switch-chip[data-logo] > img {
+  width: 56%;
+  height: 56%;
+  object-fit: contain;
+}
+
 .ws-switch-glyph {
   width: 1em;
   height: 1em;

@@ -3,6 +3,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { WS_PLATFORMS, WS_VIVID_URL, readRecent, recentPlatforms, writeRecent, type WsPlatform } from './platform-switcher-data';
+import { WS_PLATFORM_LOGOS } from './platform-switcher-logos';
 
 export { WS_PLATFORMS, WS_VIVID_URL, type WsPlatform, type WsPlatformGroup, type WsPlatformIcon } from './platform-switcher-data';
 
@@ -56,6 +57,14 @@ const tint = (p?: WsPlatform): CSSProperties | undefined => (p?.color ? ({ '--ws
 
 /** A platform's chip: its glyph, or its first letter when it has no icon (the hub). */
 function Chip({ p }: { p?: WsPlatform }) {
+  const logo = p && WS_PLATFORM_LOGOS[p.id];
+  // The platform's real logo, in its own colours on a quiet chip. No logo yet: the coloured glyph tile below.
+  if (logo)
+    return (
+      <span className="ws-switch-chip" data-logo="">
+        <img src={logo} alt="" />
+      </span>
+    );
   if (!p?.icon) return <span className="ws-switch-chip" style={tint(p)} data-letter="">{p?.name.charAt(0) ?? 'W'}</span>;
   return (
     <span className="ws-switch-chip" style={tint(p)}>
