@@ -1,6 +1,7 @@
 "use client";
 
 import { SIGN_IN_URL } from "@/lib/auth-urls";
+import { PlatformSwitcher } from "@/ws/platform-switcher";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SideMenu } from "./side-menu";
@@ -50,10 +51,14 @@ export function Navbar() {
     >
       <div className="mx-auto flex h-[72px] max-w-[90rem] items-center justify-between gap-6 px-5 sm:px-8 lg:px-20">
         <div className="flex items-center gap-12">
-          <Link href="/" className="flex items-center gap-2.5" aria-label="Xtream home">
-            <BrandMark size={28} />
-            <span className="font-wide text-[21px] font-bold tracking-[-0.04em] text-foreground">Xtream</span>
-          </Link>
+          {/* Same seat as in the app's top bar: the WorldStreet switcher, then Xtream's own logo. */}
+          <div className="flex items-center gap-1.5">
+            <PlatformSwitcher current="xtream" variant="bar" className="-ml-2.5" />
+            <Link href="/" className="flex items-center gap-2.5" aria-label="Xtream home">
+              <BrandMark size={28} />
+              <span className="font-wide text-[21px] font-bold tracking-[-0.04em] text-foreground">Xtream</span>
+            </Link>
+          </div>
           <div className="hidden items-center gap-7 lg:flex">
             {navLinks.map((link) => (
               <Link
