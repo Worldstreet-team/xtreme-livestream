@@ -16,6 +16,7 @@ const ICON_PATHS: Record<string, Paths> = {
   sparkle: { s: 'M12 2c.7 5.3 4.7 9.3 10 10-5.3.7-9.3 4.7-10 10-.7-5.3-4.7-9.3-10-10 5.3-.7 9.3-4.7 10-10z', b: 'M19.5 1.5c.2 1.3 1.2 2.3 2.5 2.5-1.3.2-2.3 1.2-2.5 2.5-.2-1.3-1.2-2.3-2.5-2.5 1.3-.2 2.3-1.2 2.5-2.5z' },
   plus: { f: 'M12 5v14M5 12h14' },
   'chevron-down': { f: 'M6 9l6 6 6-6' },
+  'chevrons-up-down': { f: 'M7 15l5 5 5-5M7 9l5-5 5 5' },
   book: { f: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20' },
   bitcoin: { f: 'M11.767 19.089c4.924.868 6.14-6.025 1.216-6.894m-1.216 6.894L5.86 18.047m5.908 1.042-.347 1.97m1.563-8.864c4.924.869 6.14-6.025 1.215-6.893m-1.215 6.893-3.94-.694m5.155-6.2L8.29 4.26m5.908 1.042.348-1.97M7.48 20.364l3.126-17.727' },
   'candlestick-chart': { b: 'M16 5h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1z', f: 'M9 5v4M8 9h2a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1zM9 15v2M17 3v2M16 5h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1zM17 13v3M3 3v16a2 2 0 0 0 2 2h16' },
@@ -82,12 +83,16 @@ function Tile({ p, onPick }: { p: WsPlatform; onPick: (id: string) => void }) {
  * (first eight, then "See all"), and Ask Vivid. Use it from your own button: pass `open`,
  * `onClose`, and `anchorRef` (your button, so clicking it isn't "outside").
  * Esc closes and returns focus to the anchor; Tab cycles inside while open.
+ * With an anchor it opens in the browser's top layer (Popover API), so a sidebar's overflow or a
+ * blurred or transformed parent can't clip it; `side` and `align` say where it hangs from the anchor.
  */
 export function PlatformPanel({
   current,
   open,
   onClose,
   anchorRef,
+  side = 'bottom',
+  align = 'start',
   id,
   className,
 }: {
@@ -95,6 +100,8 @@ export function PlatformPanel({
   open: boolean;
   onClose: () => void;
   anchorRef?: RefObject<HTMLElement | null>;
+  side?: 'bottom' | 'right';
+  align?: 'start' | 'end';
   id?: string;
   className?: string;
 }) {
@@ -112,6 +119,30 @@ export function PlatformPanel({
     setAll(false);
     ref.current?.focus();
   }, [open, current]);
+
+  // Top layer: placed from the anchor's box (CSS reads --_x / --_y on desktop; phones get the bottom sheet).
+  // No Popover API or no anchor: it stays the absolute popover under the trigger.
+  useEffect(() => {
+    const el = ref.current as (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+    const anchor = anchorRef?.current;
+    if (!open || !el || !anchor || !el.showPopover) return;
+    const place = () => {
+      const a = anchor.getBoundingClientRect();
+      const w = el.offsetWidth;
+      const x = side === 'right' ? a.right + 10 : align === 'end' ? a.right - w : a.left;
+      el.style.setProperty('--_x', `${Math.max(12, Math.min(x, window.innerWidth - w - 12))}px`);
+      el.style.setProperty('--_y', `${Math.max(12, side === 'right' ? a.top : a.bottom + 10)}px`);
+    };
+    el.showPopover();
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      if (el.matches(':popover-open')) el.hidePopover?.();
+    };
+  }, [open, anchorRef, side, align]);
 
   useEffect(() => {
     if (!open) return;
@@ -160,20 +191,21 @@ export function PlatformPanel({
         aria-labelledby={titleId}
         tabIndex={-1}
         hidden={!open}
+        {...(anchorRef ? ({ popover: 'manual' } as object) : null)}
         onKeyDown={trap}
         className={['ws-switch-panel', className].filter(Boolean).join(' ')}
       >
         <div className="ws-switch-head" aria-current="page">
           <Chip p={cur} />
           <span>
-            <span className="ws-switch-muted">You&apos;re currently on</span>
+            <span className="ws-switch-muted">You&apos;re on</span>
             <span id={titleId} className="ws-switch-title">{cur?.name ?? current}</span>
           </span>
         </div>
 
         {recent.length > 0 && (
           <section>
-            <h3 className="ws-switch-label">You&apos;ve recently been on</h3>
+            <h3 className="ws-switch-label">Jump back in</h3>
             <ul className="ws-switch-grid">
               {recent.map((p) => (
                 <Tile key={p.id} p={p} onPick={pick} />
@@ -183,7 +215,7 @@ export function PlatformPanel({
         )}
 
         <section>
-          <h3 className="ws-switch-label">Other platforms on WorldStreet</h3>
+          <h3 className="ws-switch-label">More from WorldStreet</h3>
           <ul className="ws-switch-grid">
             {shown.map((p) => (
               <Tile key={p.id} p={p} onPick={pick} />
@@ -193,7 +225,7 @@ export function PlatformPanel({
 
         {others.length > FIRST && (
           <button type="button" className="ws-switch-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-            {all ? 'See fewer platforms' : 'See all'}
+            {all ? 'Show fewer' : 'All platforms'}
             <Glyph name="chevron-down" />
           </button>
         )}
@@ -264,15 +296,15 @@ export function PlatformSwitcher({
           <>
             <span className="ws-switch-trigger-text">
               <span className="ws-switch-trigger-name">{name}</span>
-              <span className="ws-switch-trigger-hint">Tap to switch platforms</span>
+              <span className="ws-switch-trigger-hint">Switch platform</span>
             </span>
             <span className="ws-switch-caret">
-              <Glyph name="chevron-down" />
+              <Glyph name="chevrons-up-down" />
             </span>
           </>
         )}
       </button>
-      <PlatformPanel id={id} current={current} open={open} onClose={() => setOpen(false)} anchorRef={trigger} />
+      <PlatformPanel id={id} current={current} open={open} onClose={() => setOpen(false)} anchorRef={trigger} side={side} align={align} />
     </div>
   );
 }

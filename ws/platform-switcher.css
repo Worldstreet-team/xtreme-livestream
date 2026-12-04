@@ -50,31 +50,30 @@
 .ws-switch-trigger {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  min-height: 48px;
-  padding: 6px 12px 6px 6px;
+  min-height: 44px;
+  padding: 6px 10px 6px 6px;
   border: 0;
-  border-radius: 999px;
-  background: var(--_bg);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--_fg) 6%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 0 0 1px var(--_line);
+  box-shadow: inset 0 0 0 1px var(--_line), inset 0 1px 0 rgb(255 255 255 / 0.08);
   transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
-.ws-switch-trigger:hover {
-  background: var(--_surface);
+.ws-switch-trigger:hover,
+.ws-switch-trigger[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--_fg) 10%, transparent);
 }
 
 .ws-switch-trigger:active {
   transform: scale(0.98);
-}
-
-.ws-switch-trigger[aria-expanded="true"] {
-  box-shadow: 0 0 0 1px var(--ws-switch-accent, #eab308);
 }
 
 .ws-switch--collapsed .ws-switch-trigger {
@@ -85,11 +84,13 @@
   justify-content: center;
   border-radius: 14px;
   background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: none;
 }
 
 .ws-switch--collapsed .ws-switch-trigger:hover {
-  background: var(--_surface);
+  background: color-mix(in srgb, var(--_fg) 10%, transparent);
 }
 
 .ws-switch-trigger-text {
@@ -99,14 +100,28 @@
   line-height: 1.2;
 }
 
+/* One line each: a narrow sidebar cuts the text short, it never wraps. */
+.ws-switch-trigger-name,
+.ws-switch-trigger-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ws-switch-trigger-name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
 .ws-switch-trigger-hint {
   font-size: 11.5px;
   color: var(--_muted);
+}
+
+.ws-switch-trigger > .ws-switch-chip {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
 }
 
 .ws-switch-caret {
@@ -116,7 +131,7 @@
   transition: transform 200ms ease;
 }
 
-.ws-switch-trigger[aria-expanded="true"] .ws-switch-caret {
+.ws-switch--bar .ws-switch-trigger[aria-expanded="true"] .ws-switch-caret {
   transform: rotate(180deg);
 }
 
@@ -137,6 +152,8 @@
   padding: 0 6px 0 10px;
   border-radius: 12px;
   background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: none;
 }
 
@@ -173,8 +190,8 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  background: var(--ws-switch-tile, var(--ws-switch-accent, #eab308));
+  border-radius: 28%;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.22), transparent 62%), var(--ws-switch-tile, var(--ws-switch-accent, #eab308));
   color: #ffffff;
   font-size: 20px;
   font-weight: 700;
@@ -209,12 +226,17 @@
   max-height: min(70vh, 640px);
   overflow-y: auto;
   padding: 14px;
+  /* margin, border, right and bottom also undo the browser's own [popover] styles */
+  margin: 0;
+  right: auto;
+  bottom: auto;
+  border: 1px solid var(--_line);
   border-radius: 24px;
-  background:
-    linear-gradient(180deg, var(--ws-switch-wash, var(--_wash)), transparent 110px),
-    var(--ws-switch-bg, var(--_bg));
+  background: color-mix(in srgb, var(--ws-switch-bg, var(--_bg)) 68%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
   color: var(--_fg);
-  box-shadow: 0 28px 60px -18px rgb(0 0 0 / 0.28), 0 10px 24px -12px rgb(0 0 0 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 28px 60px -18px rgb(0 0 0 / 0.35), 0 10px 24px -12px rgb(0 0 0 / 0.2);
   outline: none;
   transform-origin: top left;
 }
@@ -226,6 +248,30 @@
 
 .ws-switch-panel[hidden] {
   display: none;
+}
+
+/* In the top layer the panel is placed from its trigger's box, so no sidebar can clip it. */
+@media (min-width: 768px) {
+  .ws-switch-panel:popover-open:not([hidden]) {
+    position: fixed;
+    top: var(--_y, 12px);
+    right: auto;
+    left: var(--_x, 12px);
+    max-height: min(70vh, 640px, calc(100vh - var(--_y, 12px) - 12px));
+  }
+}
+
+/* No blur, or the person asked for less transparency: a solid panel stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ws-switch-panel {
+    background: var(--ws-switch-bg, var(--_bg));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ws-switch-panel {
+    background: var(--ws-switch-bg, var(--_bg));
+  }
 }
 
 .ws-switch-panel:not([hidden]) {
@@ -290,10 +336,15 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 4px 2px 6px;
+  padding: 6px 2px;
   border-radius: 16px;
   color: inherit;
   text-decoration: none;
+  transition: background-color 180ms ease;
+}
+
+.ws-switch-tile:hover {
+  background: color-mix(in srgb, var(--_fg) 6%, transparent);
 }
 
 .ws-switch-tile .ws-switch-chip {
@@ -328,7 +379,7 @@
   padding: 0 14px;
   border: 0;
   border-radius: 14px;
-  background: var(--_surface);
+  background: color-mix(in srgb, var(--_fg) 7%, transparent);
   color: inherit;
   font: inherit;
   font-size: 13px;
@@ -385,12 +436,18 @@
 /* ---- Phones: bottom sheet over a dimmed page ---- */
 
 @media (max-width: 767.98px) {
-  .ws-switch-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 59;
-    display: block;
-    background: rgb(0 0 0 / 0.15);
+  .ws-switch-panel::backdrop {
+    background: rgb(0 0 0 / 0.3);
+  }
+
+  @supports not selector(:popover-open) {
+    .ws-switch-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 59;
+      display: block;
+      background: rgb(0 0 0 / 0.3);
+    }
   }
 
   .ws-switch-panel,
