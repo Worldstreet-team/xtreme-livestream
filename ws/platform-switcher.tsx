@@ -6,9 +6,6 @@ import { WS_PLATFORMS, WS_VIVID_URL, readRecent, recentPlatforms, writeRecent, t
 
 export { WS_PLATFORMS, WS_VIVID_URL, type WsPlatform, type WsPlatformGroup, type WsPlatformIcon } from './platform-switcher-data';
 
-/** Two rows of four before "See all". */
-const FIRST = 8;
-
 type Paths = { b?: string; s?: string; f?: string };
 
 /** Duotone glyphs copied from the kit's icon map (icon.tsx), so this file needs no icon library. */
@@ -67,9 +64,10 @@ function Chip({ p }: { p?: WsPlatform }) {
   );
 }
 
-function Tile({ p, onPick }: { p: WsPlatform; onPick: (id: string) => void }) {
+/** `i` is the tile's place in the panel: the tiles pop in one after another. */
+function Tile({ p, onPick, i }: { p: WsPlatform; onPick: (id: string) => void; i: number }) {
   return (
-    <li>
+    <li style={{ '--i': i } as CSSProperties}>
       <a className="ws-switch-tile" href={p.href} onClick={() => onPick(p.id)}>
         <Chip p={p} />
         <span className="ws-switch-tile-name">{p.name}</span>
@@ -79,8 +77,7 @@ function Tile({ p, onPick }: { p: WsPlatform; onPick: (id: string) => void }) {
 }
 
 /**
- * The panel on its own: where you are, recently opened platforms, every other platform
- * (first eight, then "See all"), and Ask Vivid. Use it from your own button: pass `open`,
+ * The panel on its own: where you are, recently opened platforms, every other platform, and Ask Vivid. Use it from your own button: pass `open`,
  * `onClose`, and `anchorRef` (your button, so clicking it isn't "outside").
  * Esc closes and returns focus to the anchor; Tab cycles inside while open.
  * With an anchor it opens in the browser's top layer (Popover API), so a sidebar's overflow or a
@@ -108,7 +105,6 @@ export function PlatformPanel({
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [recent, setRecent] = useState<WsPlatform[]>([]);
-  const [all, setAll] = useState(false);
   const cur = WS_PLATFORMS.find((p) => p.id === current);
   const others = WS_PLATFORMS.filter((p) => p.id !== current && !recent.some((r) => r.id === p.id));
 
@@ -116,7 +112,6 @@ export function PlatformPanel({
   useEffect(() => {
     if (!open) return;
     setRecent(recentPlatforms(readRecent(), current));
-    setAll(false);
     ref.current?.focus();
   }, [open, current]);
 
@@ -129,15 +124,27 @@ export function PlatformPanel({
     const place = () => {
       const a = anchor.getBoundingClientRect();
       const w = el.offsetWidth;
-      const x = side === 'right' ? a.right + 10 : align === 'end' ? a.right - w : a.left;
-      el.style.setProperty('--_x', `${Math.max(12, Math.min(x, window.innerWidth - w - 12))}px`);
-      el.style.setProperty('--_y', `${Math.max(12, side === 'right' ? a.top : a.bottom + 10)}px`);
+      const h = el.offsetHeight;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let x = side === 'right' ? a.right + 10 : align === 'end' ? a.right - w : a.left;
+      const y = side === 'right' ? a.top : a.bottom + 10;
+      // Too tall to hang below: sit beside the trigger and slide up, so the whole panel shows without scrolling.
+      if (side !== 'right' && y + h > vh - 12) {
+        if (a.right + 10 + w <= vw - 12) x = a.right + 10;
+        else if (a.left - 10 - w >= 12) x = a.left - 10 - w;
+      }
+      el.style.setProperty('--_x', `${Math.max(12, Math.min(x, vw - w - 12))}px`);
+      el.style.setProperty('--_y', `${Math.max(12, Math.min(y, vh - h - 12))}px`);
     };
     el.showPopover();
     place();
+    const ro = new ResizeObserver(place); // the recents row arrives a render later
+    ro.observe(el);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
+      ro.disconnect();
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
       if (el.matches(':popover-open')) el.hidePopover?.();
@@ -179,7 +186,6 @@ export function PlatformPanel({
   };
 
   const pick = (pid: string) => writeRecent(pid);
-  const shown = all ? others : others.slice(0, FIRST);
 
   return (
     <>
@@ -207,8 +213,8 @@ export function PlatformPanel({
           <section>
             <h3 className="ws-switch-label">Jump back in</h3>
             <ul className="ws-switch-grid">
-              {recent.map((p) => (
-                <Tile key={p.id} p={p} onPick={pick} />
+              {recent.map((p, i) => (
+                <Tile key={p.id} p={p} onPick={pick} i={i} />
               ))}
             </ul>
           </section>
@@ -217,18 +223,11 @@ export function PlatformPanel({
         <section>
           <h3 className="ws-switch-label">More from WorldStreet</h3>
           <ul className="ws-switch-grid">
-            {shown.map((p) => (
-              <Tile key={p.id} p={p} onPick={pick} />
+            {others.map((p, i) => (
+              <Tile key={p.id} p={p} onPick={pick} i={recent.length + i} />
             ))}
           </ul>
         </section>
-
-        {others.length > FIRST && (
-          <button type="button" className="ws-switch-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-            {all ? 'Show fewer' : 'All platforms'}
-            <Glyph name="chevron-down" />
-          </button>
-        )}
 
         <a className="ws-switch-vivid" href={WS_VIVID_URL}>
           <Glyph name="sparkle" />
