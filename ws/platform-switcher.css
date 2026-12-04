@@ -398,8 +398,11 @@
   overflow: hidden;
   font-size: 12px;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; /* "WorldStreet Hub" needs the second line */
 }
 
 .ws-switch-vivid {

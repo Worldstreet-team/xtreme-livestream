@@ -36,7 +36,7 @@ export type WsPlatform = {
 };
 
 export const WS_PLATFORMS: readonly WsPlatform[] = [
-  { id: 'worldstreet', name: 'WorldStreet', href: 'https://worldstreetgold.com/welcome', group: 'hub' },
+  { id: 'worldstreet', name: 'WorldStreet Hub', href: 'https://worldstreetgold.com/welcome', group: 'hub' },
   { id: 'academy', name: 'Academy', href: 'https://academy.worldstreetgold.com', group: 'learn', icon: 'book', color: '#16A34A' },
   { id: 'crypto', name: 'Crypto', href: 'https://dashboard.worldstreetgold.com', group: 'money', icon: 'bitcoin', color: '#D97706' },
   { id: 'forex', name: 'Forex', href: 'https://portal.worldstreetgold.com', group: 'money', icon: 'candlestick-chart', color: '#0284C7' },
