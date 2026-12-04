@@ -45,6 +45,15 @@ function Glyph({ name }: { name: string }) {
   );
 }
 
+/** The WorldStreet mark, drawn inline so a vendored copy needs no image file. */
+function Mark() {
+  return (
+    <svg viewBox="0 0 206 118" aria-hidden="true" focusable="false" className="ws-switch-mark">
+      <path fill="#FFCC29" d="M0 0h76l27 47-35 71zM130 0h76l-68 118-35-71z" />
+    </svg>
+  );
+}
+
 const tint = (p?: WsPlatform): CSSProperties | undefined => (p?.color ? ({ '--ws-switch-tile': p.color } as CSSProperties) : undefined);
 
 /** A platform's chip: its glyph, or its first letter when it has no icon (the hub). */
@@ -201,17 +210,23 @@ export function PlatformPanel({
 /**
  * Trigger pill plus panel. `current` is a platform id from WS_PLATFORMS. `collapsed` shows only the
  * icon (for an icon rail); `side="right"` opens the panel to the right of the trigger.
+ * `variant="bar"` is the top-bar trigger: the WorldStreet mark and a caret, placed before the app's
+ * own logo. `align="end"` hangs the panel from the trigger's right edge (for a trigger on the right).
  * On phones (under 768px) the panel becomes a bottom sheet, via CSS only.
  */
 export function PlatformSwitcher({
   current,
   collapsed = false,
   side = 'bottom',
+  variant = 'pill',
+  align = 'start',
   className,
 }: {
   current?: string;
   collapsed?: boolean;
   side?: 'bottom' | 'right';
+  variant?: 'pill' | 'bar';
+  align?: 'start' | 'end';
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -219,7 +234,8 @@ export function PlatformSwitcher({
   const id = useId();
   const cur = WS_PLATFORMS.find((p) => p.id === current);
   const name = cur?.name ?? current ?? 'WorldStreet';
-  const cls = ['ws-switch', collapsed && 'ws-switch--collapsed', side === 'right' && 'ws-switch--right', className].filter(Boolean).join(' ');
+  const bar = variant === 'bar';
+  const cls = ['ws-switch', collapsed && 'ws-switch--collapsed', side === 'right' && 'ws-switch--right', bar && 'ws-switch--bar', align === 'end' && 'ws-switch--end', className].filter(Boolean).join(' ');
 
   return (
     <div className={cls}>
@@ -230,11 +246,21 @@ export function PlatformSwitcher({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}
-        aria-label={collapsed ? `${name}, switch platforms` : undefined}
+        aria-label={collapsed || bar ? `${name}, switch platforms` : undefined}
+        title={bar ? 'Switch platforms' : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        <Chip p={cur} />
-        {!collapsed && (
+        {bar ? (
+          <>
+            <Mark />
+            <span className="ws-switch-caret">
+              <Glyph name="chevron-down" />
+            </span>
+          </>
+        ) : (
+          <Chip p={cur} />
+        )}
+        {!collapsed && !bar && (
           <>
             <span className="ws-switch-trigger-text">
               <span className="ws-switch-trigger-name">{name}</span>

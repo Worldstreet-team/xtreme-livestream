@@ -120,6 +120,50 @@
   transform: rotate(180deg);
 }
 
+/* ---- Top-bar trigger: the WorldStreet mark and a caret, before the app's own logo ---- */
+
+/* The trigger takes the bar's own text colour, not the OS theme: a light bar on a dark-mode PC stays readable. */
+.ws-switch--bar {
+  display: inline-block;
+  vertical-align: middle;
+  color: inherit;
+}
+
+.ws-switch--bar .ws-switch-trigger {
+  width: auto;
+  min-height: 0;
+  height: 40px;
+  gap: 4px;
+  padding: 0 6px 0 10px;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ws-switch--bar .ws-switch-trigger:hover,
+.ws-switch--bar .ws-switch-trigger[aria-expanded="true"] {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  box-shadow: none;
+}
+
+.ws-switch-mark {
+  display: block;
+  width: auto;
+  height: 14px;
+}
+
+.ws-switch--bar .ws-switch-caret {
+  font-size: 13px;
+  color: inherit;
+  opacity: 0.55;
+}
+
+.ws-switch--end .ws-switch-panel {
+  right: 0;
+  left: auto;
+  transform-origin: top right;
+}
+
 /* ---- Chips and glyphs ---- */
 
 .ws-switch-chip {
