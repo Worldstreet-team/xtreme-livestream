@@ -10,6 +10,7 @@ import {
   usernameParamsSchema,
 } from "@xtreme/contracts";
 import { authenticate, getOptionalAuthUserId } from "../auth.js";
+import { config } from "../config.js";
 import { ApiError } from "../errors.js";
 import { ensureUserIngress, rotateUserIngress, sendRoomData } from "../livekit.js";
 import { Follow, Stream, User, type IUser } from "../models.js";
@@ -335,6 +336,12 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
       const body = request.body;
 
       if (body.username && body.username !== dbUser.username) {
+        // Admin rights go by username (ADMIN_USERNAMES) and admins can
+        // release payouts, so a listed name is never up for grabs, even
+        // when nobody holds it right now.
+        if (config.ADMIN_USERNAMES.includes(body.username.toLowerCase())) {
+          throw new ApiError(409, "Username already taken", "USERNAME_TAKEN");
+        }
         const duplicate = await User.exists({
           username: body.username,
           _id: { $ne: dbUser._id },

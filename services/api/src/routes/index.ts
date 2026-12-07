@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { adminRoutes } from "./admin.js";
+import { adminPayoutRoutes } from "./admin-payouts.js";
 import { callRoutes } from "./calls.js";
 import { battleRoutes } from "./battles.js";
 import { cameraRoutes } from "./camera.js";
@@ -64,6 +65,7 @@ export const apiRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(moderationRoutes);
   await fastify.register(safetyRoutes);
   await fastify.register(adminRoutes);
+  await fastify.register(adminPayoutRoutes);
   await fastify.register(marketRoutes);
   await fastify.register(marketDirectorRoutes);
   await fastify.register(callRoutes);

@@ -141,6 +141,40 @@ export function creditWallet(params: {
   });
 }
 
+/**
+ * Pay a user straight into their WorldStreet Dollar balance: a platform
+ * credit (POST /v1/wallet/:userId/credits), the same way the crypto app pays
+ * out. No treasury: the wallet mints the balance. That's why it's opt-in on
+ * the wallet side (our branch must be in its PLATFORM_CREDIT_BRANCHES; until
+ * then it answers FORBIDDEN) and capped at $5,000 a credit, and why every
+ * cash-out goes through the guards in rewards.ts first.
+ *
+ * Idempotent per reference: the wallet scopes it to our branch, and a
+ * replay answers ok with `credited: false` instead of paying again.
+ */
+export function creditFromPlatform(params: {
+  recipientClerkUserId: string;
+  amountUsdMinor: number;
+  reference: string;
+  description: string;
+  metadata?: Record<string, unknown>;
+}): Promise<WalletResult<{ credited: boolean; reference: string }>> {
+  return walletCall(
+    "POST",
+    `/v1/wallet/${encodeURIComponent(params.recipientClerkUserId)}/credits`,
+    {
+      idempotencyKey: params.reference,
+      body: {
+        amountMinor: params.amountUsdMinor,
+        currency: "USD",
+        reference: params.reference,
+        description: params.description,
+        metadata: params.metadata ?? {},
+      },
+    },
+  );
+}
+
 /** Compensation path: refund a charge when our own bookkeeping fails after it. */
 export function refundWalletCharge(params: {
   clerkUserId: string;

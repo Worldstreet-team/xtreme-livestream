@@ -36,7 +36,8 @@ async function findAvailableUsername(base: string) {
   let candidate = base;
   let suffix = 0;
 
-  while (await User.exists({ username: candidate })) {
+  // Admin names are reserved (users.ts): a new account never lands on one.
+  while (config.ADMIN_USERNAMES.includes(candidate.toLowerCase()) || (await User.exists({ username: candidate }))) {
     suffix += 1;
     candidate = `${base.slice(0, 24)}${suffix}`;
   }

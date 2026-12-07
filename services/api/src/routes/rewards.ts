@@ -7,7 +7,7 @@ import { Payout, PointsLedger, User } from "../models.js";
 import { ensureWelcomeGrant, DRIP_POINTS, STREAK_BASE, STREAK_CAP, STREAK_STEP } from "../points.js";
 import { DAILY_REDEEM_CAP_POINTS, MIN_REDEEM_POINTS, POINTS_PER_USD } from "../rewards.js";
 import { QuestError, claimQuest, levelFor, lifetimePoints, questViews, streakWeek } from "../quests.js";
-import { isTreasuryConfigured } from "../wallet.js";
+import { isWalletConfigured } from "../wallet.js";
 
 /**
  * The rewards page in one read, and the one write quests need. Redemption
@@ -57,7 +57,7 @@ export const rewardRoutes: FastifyPluginAsync = async (fastify) => {
             minPoints: MIN_REDEEM_POINTS,
             dailyCapPoints: DAILY_REDEEM_CAP_POINTS,
             minAccountAgeDays: 7,
-            treasuryReady: isTreasuryConfigured(),
+            payoutsReady: isWalletConfigured(),
           },
           payouts: payouts.map((p) => ({
             id: String(p._id),
@@ -65,6 +65,7 @@ export const rewardRoutes: FastifyPluginAsync = async (fastify) => {
             points: p.points,
             usdMinor: p.usdMinor,
             status: p.status,
+            pointsReturned: Boolean(p.pointsReturnedAt),
             createdAt: p.createdAt,
             paidAt: p.paidAt,
           })),

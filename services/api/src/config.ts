@@ -30,12 +30,20 @@ const envSchema = z.object({
   WALLET_API_URL: z.string().default(""),
   WALLET_SERVICE_TOKEN: z.string().default(""),
   /**
-   * Clerk user id of the platform treasury account. Payouts (points
-   * redemption, battle bonuses) are wallet charges from this account with a
-   * full recipient split — the one primitive the wallet service exposes.
-   * Unset: payouts are recorded as pending and retried once it is.
+   * Clerk user id of the platform treasury account. Since 2026-12-07 only
+   * paid requests use it (the viewer's money waits there and the streamer is
+   * paid from it). Cash-outs, battle bonuses and sponsor pay are platform
+   * credits straight into the user's WorldStreet balance (wallet.ts,
+   * creditFromPlatform). Unset: paid requests are off.
    */
   WALLET_TREASURY_USER_ID: z.string().default(""),
+  /**
+   * The most the platform pays out by platform credit in one UTC day, in
+   * dollars, across everyone. Past it, payouts wait and go out the next day.
+   * A platform credit is new money with no funding check behind it, so this
+   * is the ceiling on what abuse could ever cost in a day.
+   */
+  PAYOUT_DAILY_LIMIT_USD: z.coerce.number().min(0).default(200),
   /**
    * Platform admins, by username, comma-separated: they get the report
    * queue (/admin/reports) and its 48-hour clock, and a notification for

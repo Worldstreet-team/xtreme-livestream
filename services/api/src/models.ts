@@ -73,6 +73,12 @@ export interface IUser extends Document {
   pointsBalance: number;
   /** The balance was carried over to 5,000 pts = $1 (×5, value kept) — once, 2026-12. */
   pointsRateConverted: boolean;
+  /**
+   * Cash-outs wait for an admin. Set for accounts that earned a lot under
+   * the old, uncapped rules (rewards.ts, holdLegacyPayouts) and by an
+   * admin; cleared by an admin once they've looked.
+   */
+  payoutReview: boolean;
   /** YYYY-MM-DD of the last day a watch bonus was paid — drives the daily streak. */
   lastWatchDay: string;
   watchStreakDays: number;
@@ -219,6 +225,7 @@ const userSchema = new Schema<IUser>(
     earningsUsdMinor: { type: Number, default: 0, min: 0 },
     pointsBalance: { type: Number, default: 0, min: 0 },
     pointsRateConverted: { type: Boolean, default: false },
+    payoutReview: { type: Boolean, default: false },
     lastWatchDay: { type: String, default: "" },
     watchStreakDays: { type: Number, default: 0 },
     brand: {
@@ -1526,7 +1533,11 @@ export const GameEntry = mongoose.model<IGameEntry>("GameEntry", gameEntrySchema
 /* ------------------------------------------------------------------ */
 
 export type PayoutKind = "points_redemption" | "battle_bonus" | "request" | "sponsor";
-export type PayoutStatus = "pending" | "paid" | "failed";
+/**
+ * held: waiting for an admin (rewards.ts, payout review) — never swept.
+ * pending: due, paid by the next attempt or the sweep.
+ */
+export type PayoutStatus = "held" | "pending" | "paid" | "failed";
 
 /**
  * Money leaving the platform toward a user's wallet. Created before the
@@ -1546,6 +1557,11 @@ export interface IPayout extends Document {
   paidAt: Date | null;
   /** When a failed cash-out's points went back (set once, atomically, so they never go back twice). */
   pointsReturnedAt: Date | null;
+  /** Why it's held for an admin, in words they read in the Payouts tab. */
+  heldReason: string;
+  /** The admin who approved or rejected it, and when. */
+  reviewedBy: mongoose.Types.ObjectId | null;
+  reviewedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -1556,13 +1572,16 @@ const payoutSchema = new Schema<IPayout>(
     kind: { type: String, enum: ["points_redemption", "battle_bonus", "request", "sponsor"], required: true },
     points: { type: Number, default: 0 },
     usdMinor: { type: Number, required: true, min: 1 },
-    status: { type: String, enum: ["pending", "paid", "failed"], default: "pending" },
+    status: { type: String, enum: ["held", "pending", "paid", "failed"], default: "pending" },
     walletChargeId: { type: String, default: "" },
     refId: { type: Schema.Types.ObjectId, default: null },
     attempts: { type: Number, default: 0 },
     lastError: { type: String, default: "" },
     paidAt: { type: Date, default: null },
     pointsReturnedAt: { type: Date, default: null },
+    heldReason: { type: String, default: "" },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    reviewedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

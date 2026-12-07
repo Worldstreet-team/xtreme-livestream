@@ -11,7 +11,7 @@ import { startGuestReconcile } from "./routes/webhooks.js";
 import { startDropSweep, startGameSweep } from "./games.js";
 import { startMarketAlertSweep } from "./market-alerts.js";
 import { startWatchDrip } from "./points.js";
-import { convertBalancesToNewRate, startPayoutSweep } from "./rewards.js";
+import { convertBalancesToNewRate, holdLegacyPayouts, startPayoutSweep } from "./rewards.js";
 import { startRequestSweep } from "./requests.js";
 import { startSponsorSweep } from "./sponsors.js";
 
@@ -45,6 +45,17 @@ process.once("SIGINT", () => void shutdown("SIGINT"));
 
 try {
   await connectDatabase();
+  // Before anything can pay out by platform credit: old cash-outs and
+  // accounts that earned big under the uncapped rules wait for an admin.
+  // Awaited, so no request is served before it's done.
+  // If it fails, the sweep stays off (old cash-outs must not slip through)
+  // until the next boot tries again.
+  const reviewReady = await holdLegacyPayouts()
+    .then(() => true)
+    .catch((e) => {
+      app.log.error({ err: e }, "payout review setup failed; payout sweep is off until restart");
+      return false;
+    });
   await app.listen({ host: config.HOST, port: config.PORT });
   startSocialsRelaySweep();
   startVelocitySweep();
@@ -56,7 +67,7 @@ try {
   startCallSweep();
   startGuestReconcile();
   startDropSweep();
-  startPayoutSweep();
+  if (reviewReady) startPayoutSweep();
   startWatchDrip();
   // Once: balances from before 5,000 pts = $1 keep their dollar value.
   void convertBalancesToNewRate().catch((e) => app.log.error({ err: e }, "points rate conversion failed"));

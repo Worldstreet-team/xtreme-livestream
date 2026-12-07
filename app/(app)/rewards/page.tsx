@@ -71,7 +71,8 @@ interface PayoutRow {
   kind: "points_redemption" | "battle_bonus";
   points: number;
   usdMinor: number;
-  status: "pending" | "paid" | "failed";
+  status: "held" | "pending" | "paid" | "failed";
+  pointsReturned?: boolean;
   createdAt: string;
   paidAt: string | null;
 }
@@ -81,7 +82,7 @@ interface Rewards {
   streak: { days: number; week: { day: string; active: boolean }[]; nextBonus: number };
   quests: Quest[];
   earn: { dripPoints: number; dripMinutes: number };
-  rules: { pointsPerUsd: number; minPoints: number; dailyCapPoints: number; minAccountAgeDays: number; treasuryReady: boolean };
+  rules: { pointsPerUsd: number; minPoints: number; dailyCapPoints: number; minAccountAgeDays: number; payoutsReady: boolean };
   payouts: PayoutRow[];
   ledger: { delta: number; balanceAfter: number; reason: string; at: string }[];
 }
@@ -532,7 +533,16 @@ function RedeemTile({ balance, rules, waiting, onDone }: { balance: number; rule
       });
       announcePoints(r.data.pointsBalance);
       const usd = `$${(r.data.payout.usdMinor / 100).toFixed(2)}`;
-      setNote({ ok: true, text: r.data.payout.status === "paid" ? `${usd} just landed in your wallet.` : `${usd} is queued — it pays out the moment the treasury is connected. Nothing is lost.` });
+      const status = r.data.payout.status;
+      setNote({
+        ok: true,
+        text:
+          status === "paid"
+            ? `${usd} just landed in your WorldStreet balance.`
+            : status === "held"
+              ? `${usd} is with our team for a quick check, then it pays into your WorldStreet balance.`
+              : `${usd} is on its way to your WorldStreet balance. Nothing is lost.`,
+      });
       onDone();
     } catch (e) {
       setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't cash out" });
@@ -624,7 +634,8 @@ function RedeemTile({ balance, rules, waiting, onDone }: { balance: number; rule
       <RewardArt variant="value" className="-right-6 -bottom-5 w-32 md:-right-7 md:-bottom-8 md:w-44" />
       <p className="relative mt-auto min-h-28 pt-5 pr-20 text-[12.5px] leading-relaxed text-muted-foreground/80 md:pr-28">
         In steps of {formatPoints(rules.pointsPerUsd)}, from {formatPoints(rules.minPoints)} · up to {formatPoints(rules.dailyCapPoints)} a day · once your account is {rules.minAccountAgeDays} days old.
-        {!rules.treasuryReady && " Payouts queue until the treasury is connected."}
+        {" "}Paid into your WorldStreet balance.
+        {!rules.payoutsReady && " Payouts queue until the wallet is connected."}
       </p>
     </section>
   );
@@ -690,7 +701,7 @@ function ActivityTile({ ledger }: { ledger: Rewards["ledger"] }) {
 
 function PayoutsTile({ payouts }: { payouts: PayoutRow[] }) {
   const tone = useMemo(
-    () => ({ paid: "text-[#95D477]", pending: "text-[#FFC16E]", failed: "text-chili-hi" }) as Record<PayoutRow["status"], string>,
+    () => ({ paid: "text-[#95D477]", pending: "text-[#FFC16E]", held: "text-[#FFC16E]", failed: "text-chili-hi" }) as Record<PayoutRow["status"], string>,
     [],
   );
   return (
@@ -706,7 +717,7 @@ function PayoutsTile({ payouts }: { payouts: PayoutRow[] }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px]">{p.kind === "battle_bonus" ? "Battle bonus" : `${formatPoints(p.points)} pts cashed out`}</span>
                 <span className="block font-mono text-[11.5px] text-muted-foreground">
-                  {when(p.createdAt)} · <span className={tone[p.status]}>{p.status}</span>
+                  {when(p.createdAt)} · <span className={tone[p.status]}>{p.status === "held" ? "being checked" : p.status === "failed" ? (p.pointsReturned ? "refused, points back" : "refused") : p.status}</span>
                 </span>
               </span>
               <Money cents={p.usdMinor} size="sm" />

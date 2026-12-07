@@ -24,7 +24,7 @@ import { readyCount } from "../quests.js";
 import { thumbnailUrlFor } from "../stream-service.js";
 import { assertMayInteract } from "../preview.js";
 import { DAILY_REDEEM_CAP_POINTS, MIN_REDEEM_POINTS, POINTS_PER_USD, RedeemError, audit, redeemPoints } from "../rewards.js";
-import { isTreasuryConfigured } from "../wallet.js";
+import { isWalletConfigured } from "../wallet.js";
 import { Payout, RequestOrder, SponsorRun, type IPayout } from "../models.js";
 
 function toPayoutView(p: IPayout, titles: Map<string, string> = new Map()) {
@@ -36,6 +36,8 @@ function toPayoutView(p: IPayout, titles: Map<string, string> = new Map()) {
     points: p.points,
     usdMinor: p.usdMinor,
     status: p.status,
+    // A refused cash-out says whether its points came back.
+    pointsReturned: Boolean(p.pointsReturnedAt),
     createdAt: p.createdAt,
     paidAt: p.paidAt,
   };
@@ -317,7 +319,7 @@ export const gameRoutes: FastifyPluginAsync = async (fastify) => {
         success: true,
         data: {
           payouts: payouts.map((p) => toPayoutView(p, titles)),
-          rules: { pointsPerUsd: POINTS_PER_USD, minPoints: MIN_REDEEM_POINTS, dailyCapPoints: DAILY_REDEEM_CAP_POINTS, minAccountAgeDays: 7, treasuryReady: isTreasuryConfigured() },
+          rules: { pointsPerUsd: POINTS_PER_USD, minPoints: MIN_REDEEM_POINTS, dailyCapPoints: DAILY_REDEEM_CAP_POINTS, minAccountAgeDays: 7, payoutsReady: isWalletConfigured() },
         },
       };
     },

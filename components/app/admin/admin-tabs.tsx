@@ -4,7 +4,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /** The admin pages, one row of tabs. */
-export function AdminTabs({ current }: { current: "reports" | "appeals" | "transparency" | "campaigns" }) {
+export function AdminTabs({ current }: { current: "reports" | "appeals" | "transparency" | "campaigns" | "payouts" }) {
   return (
     <nav aria-label="Admin" className="mb-6 flex w-fit max-w-full overflow-x-auto rounded-full bg-tint/[0.05] p-1 [scrollbar-width:none]">
       {(
@@ -13,6 +13,7 @@ export function AdminTabs({ current }: { current: "reports" | "appeals" | "trans
           { id: "appeals", label: "Appeals", href: "/admin/appeals" },
           { id: "transparency", label: "Transparency", href: "/admin/transparency" },
           { id: "campaigns", label: "Campaigns", href: "/admin/campaigns" },
+          { id: "payouts", label: "Payouts", href: "/admin/payouts" },
         ] as const
       ).map((t) => (
         <Link

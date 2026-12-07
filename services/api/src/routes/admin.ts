@@ -33,7 +33,7 @@ export function isPlatformAdmin(user: { username?: string }) {
   return Boolean(user.username) && config.ADMIN_USERNAMES.includes(user.username!.toLowerCase());
 }
 
-async function requireAdmin(request: FastifyRequest) {
+export async function requireAdmin(request: FastifyRequest) {
   const { dbUser } = await authenticate(request);
   if (!isPlatformAdmin(dbUser)) {
     throw new ApiError(403, "Admins only", "FORBIDDEN");

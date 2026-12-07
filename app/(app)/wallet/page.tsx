@@ -80,7 +80,8 @@ interface PayoutRow {
   title?: string;
   points: number;
   usdMinor: number;
-  status: "pending" | "paid" | "failed";
+  status: "held" | "pending" | "paid" | "failed";
+  pointsReturned?: boolean;
   createdAt: string;
   paidAt: string | null;
 }
@@ -372,7 +373,18 @@ export default function WalletPage() {
                               : `${formatPoints(p.points)} points redeemed`}
                       </span>
                       <span className="truncate text-[12px] text-muted-foreground">
-                        {when(p.createdAt)} · {p.status === "paid" ? "paid to your wallet" : p.status === "failed" ? "failed — nothing was deducted" : "pending"}
+                        {when(p.createdAt)} ·{" "}
+                        {p.status === "paid"
+                          ? "paid to your wallet"
+                          : p.status === "held"
+                            ? "being checked by our team"
+                            : p.status === "failed"
+                              ? p.kind !== "points_redemption"
+                                ? "didn't go through"
+                                : p.pointsReturned
+                                  ? "didn't go through — your points are back"
+                                  : "refused"
+                              : "pending"}
                       </span>
                     </span>
                     <span className="shrink-0 text-[14px] font-semibold text-foreground tabular-nums">{money(p.usdMinor)}</span>
