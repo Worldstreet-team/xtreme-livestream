@@ -15,7 +15,9 @@ import {
   SignIn,
   X,
   SealCheck,
+  SquaresFour,
 } from "@/components/icons";
+import { PlatformSwitcherPanel } from "@/ws/nav/platform-switcher";
 import { useAuth } from "@/lib/auth-context";
 import { useUnreadThreads } from "@/lib/messaging";
 import { cn } from "@/lib/utils";
@@ -56,6 +58,8 @@ export function PhoneDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
   const close = () => onOpenChange(false);
   // Shared with the rail's badge: one poll between them (lib/messaging.ts).
   const unreadThreads = useUnreadThreads(Boolean(user));
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const switchRef = useRef<HTMLButtonElement>(null);
 
   // Mount only while open or leaving, so the closed drawer costs nothing
   // and the slide-out finishes before it unmounts.
@@ -200,6 +204,18 @@ export function PhoneDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
               ))}
             </nav>
           )}
+
+          {/* The account menu's "Switch platform" (the shared panel hangs under this row). */}
+          <button
+            ref={switchRef}
+            type="button"
+            onClick={() => setSwitchOpen(true)}
+            className="press flex w-full items-center gap-3.5 rounded-control px-3.5 py-3 text-[15px] font-medium text-foreground/90"
+          >
+            <SquaresFour size={22} className="shrink-0 text-foreground/75" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-left">Switch platform</span>
+          </button>
+          <PlatformSwitcherPanel open={switchOpen} onOpenChange={setSwitchOpen} anchor={switchRef} current="xtream" />
 
           {/* Light or dark, one tap from anywhere on a phone. */}
           <p className="px-3.5 pt-5 pb-2 text-[10.5px] font-semibold tracking-[0.14em] text-muted-foreground uppercase select-none">

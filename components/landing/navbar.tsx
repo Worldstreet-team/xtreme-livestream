@@ -1,7 +1,7 @@
 "use client";
 
 import { SIGN_IN_URL } from "@/lib/auth-urls";
-import { PlatformSwitcher } from "@/ws/platform-switcher";
+import { PlatformSwitcher } from "@/ws/nav/platform-switcher";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SideMenu } from "./side-menu";

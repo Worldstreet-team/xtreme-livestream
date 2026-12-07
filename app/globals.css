@@ -2,13 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./design-system.css";
-@import "../ws/platform-switcher.css";
-
-/* Xstream is chili, not gold: the platform switcher takes this accent. */
-.ws-switch {
-  --ws-switch-accent: var(--chili);
-  --ws-switch-ink: #ffffff;
-}
+@import "../ws/nav/nav.css";
 
 @custom-variant dark (&:is(.dark *));
 /* Room for a picture beside a panel: wide screens, and tablets (or big

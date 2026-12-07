@@ -1,0 +1,497 @@
+/* VENDORED from worldstreet/design-system by scripts/vendor.mjs. Don't edit: change the design system and re-run it. */
+/* Source: worldstreet/design-system/src/ws-nav, synced into each app by scripts/vendor.mjs --only ws-nav.
+   The WorldStreet navigation kit's CSS: the switcher, its panel, the rail, the canvas behind the glass.
+   STANDALONE: every colour reads Joshua Miller's DS tokens (--ws-*) and falls back to its own where the DS isn't
+   loaded, with the platform's own colour (--wsn-platform, set by the components) as the brand. So the same file
+   works on a DS app and on one that isn't migrated yet.
+   Import it AFTER `@import "tailwindcss"` (it sits in the components layer, so an app's utilities still win). */
+
+@layer components {
+  /* ── Tokens. Light fallbacks here, dark ones below; the DS's own values win wherever they exist. */
+  .wsn {
+    --wsn-fb-fg: #16161a;
+    --wsn-fb-fg2: #3f3f46;
+    --wsn-fb-muted: #71717a;
+    --wsn-fb-disabled: #a1a1aa;
+    --wsn-fb-raised: #ffffff;
+    --wsn-fb-line: rgb(0 0 0 / 0.08);
+    --wsn-fb-alpha: 58%;
+    --wsn-fb-rim: rgb(255 255 255 / 0.95);
+    --wsn-fb-sheen: rgb(255 255 255 / 0.5);
+    --wsn-fb-shadow: rgb(0 0 0 / 0.18);
+
+    --wsn-fg: var(--ws-text-primary, var(--wsn-fb-fg));
+    --wsn-fg2: var(--ws-text-secondary, var(--wsn-fb-fg2));
+    --wsn-muted: var(--ws-text-muted, var(--wsn-fb-muted));
+    --wsn-disabled: var(--ws-text-disabled, var(--wsn-fb-disabled));
+    --wsn-raised: var(--ws-surface-elevated, var(--wsn-fb-raised));
+    --wsn-line: var(--ws-border-subtle, var(--wsn-fb-line));
+    --wsn-brand: var(--ws-brand-solid, var(--wsn-platform, #e2b43f));
+    --wsn-on-brand: var(--ws-brand-on-solid, #ffffff);
+    --wsn-brand-text: var(--ws-brand-text, var(--wsn-brand));
+    --wsn-ring: var(--ws-brand-solid, var(--wsn-platform, #e2b43f));
+    --wsn-shadow: var(--ws-shadow-raised, 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px -2px rgb(0 0 0 / 0.1));
+    --wsn-ease: var(--ws-ease-standard, cubic-bezier(0.2, 0, 0, 1));
+    --wsn-hover: color-mix(in srgb, var(--wsn-fg) 5%, transparent);
+    --wsn-hover-strong: color-mix(in srgb, var(--wsn-fg) 9%, transparent);
+    color: var(--wsn-fg);
+  }
+  :is(.dark, [data-theme="dark"]) .wsn,
+  .wsn:is(.dark, [data-theme="dark"]) {
+    --wsn-fb-fg: #f4f4f5;
+    --wsn-fb-fg2: #d4d4d8;
+    --wsn-fb-muted: #a1a1aa;
+    --wsn-fb-disabled: #52525b;
+    --wsn-fb-raised: #232328;
+    --wsn-fb-line: rgb(255 255 255 / 0.1);
+    --wsn-fb-alpha: 55%;
+    --wsn-fb-rim: rgb(255 255 255 / 0.55);
+    --wsn-fb-sheen: rgb(255 255 255 / 0.14);
+    --wsn-fb-shadow: rgb(0 0 0 / 0.55);
+  }
+  /* An explicit light theme wins over a `.dark` kept on <html> for other reasons (Arcade's game stages). */
+  [data-theme="light"] .wsn,
+  .wsn[data-theme="light"] {
+    --wsn-fb-fg: #16161a;
+    --wsn-fb-fg2: #3f3f46;
+    --wsn-fb-muted: #71717a;
+    --wsn-fb-disabled: #a1a1aa;
+    --wsn-fb-raised: #ffffff;
+    --wsn-fb-line: rgb(0 0 0 / 0.08);
+    --wsn-fb-alpha: 58%;
+    --wsn-fb-rim: rgb(255 255 255 / 0.95);
+    --wsn-fb-sheen: rgb(255 255 255 / 0.5);
+    --wsn-fb-shadow: rgb(0 0 0 / 0.18);
+  }
+  .wsn :focus-visible,
+  .wsn:focus-visible {
+    outline: 2px solid var(--wsn-ring);
+    outline-offset: 2px;
+  }
+  .wsn-icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+  .wsn-muted {
+    font-size: 12px;
+    color: var(--wsn-muted);
+  }
+
+  /* ── Liquid glass: the DS's `liquid-glass` utility, reading its --ws-glass-* tokens, with fallbacks. Never put it
+     inside a mask, filter or opacity ancestor: they cut the blur off from the page. */
+  .wsn-glass {
+    background-color: color-mix(
+      in srgb,
+      var(--ws-glass-tint, var(--wsn-raised)) var(--ws-glass-alpha, var(--wsn-fb-alpha)),
+      transparent
+    );
+    background-image: radial-gradient(130% 85% at 30% -24%, var(--ws-glass-sheen, var(--wsn-fb-sheen)), transparent 58%);
+    -webkit-backdrop-filter: blur(var(--ws-glass-blur, 24px)) saturate(180%);
+    backdrop-filter: blur(var(--ws-glass-blur, 24px)) saturate(180%);
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in srgb, var(--ws-glass-rim, var(--wsn-fb-rim)) 45%, transparent),
+      inset 0 -1px 0 0 color-mix(in srgb, var(--ws-glass-rim, var(--wsn-fb-rim)) 18%, transparent),
+      inset 0 0 0 1px var(--ws-glass-line, var(--wsn-line)),
+      0 1px 2px color-mix(in srgb, var(--ws-glass-shadow, var(--wsn-fb-shadow)) 35%, transparent),
+      0 16px 40px -16px var(--ws-glass-shadow, var(--wsn-fb-shadow));
+  }
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .wsn-glass { background-color: var(--wsn-raised); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .wsn-glass {
+      background-color: var(--wsn-raised);
+      background-image: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  /* ── A platform logo on its soft tile. */
+  .wsn-logo {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 32%;
+    background: var(--wsn-raised);
+    box-shadow: var(--wsn-shadow), inset 0 0 0 1px var(--wsn-line);
+  }
+  .wsn-logo img { object-fit: contain; }
+  .wsn-logo-letter {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--wsn-fg);
+  }
+
+  /* ── The trigger: the rail's title (`--rail`) or the top bar's logo + name (`--bar`). */
+  .wsn-trigger {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 150ms var(--wsn-ease);
+  }
+  .wsn-trigger--rail {
+    width: 100%;
+    height: 64px;
+    gap: 12px;
+    padding: 0 14px 0 10px;
+    border-radius: 20px;
+    background: var(--wsn-hover);
+  }
+  .wsn-trigger--rail:hover,
+  .wsn-trigger--rail[data-open] { background: color-mix(in srgb, var(--wsn-fg) 8%, transparent); }
+  .wsn-trigger--bar {
+    height: 44px;
+    gap: 8px;
+    padding: 0 8px 0 6px;
+    border-radius: 14px;
+  }
+  .wsn-trigger--bar:hover,
+  .wsn-trigger--bar[data-open] { background: color-mix(in srgb, var(--wsn-fg) 6%, transparent); }
+  .wsn-trigger--icon {
+    width: auto;
+    height: 48px;
+    margin: 0 auto;
+    padding: 0 6px;
+    justify-content: center;
+    background: transparent;
+  }
+  .wsn-trigger-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  .wsn-trigger--rail .wsn-trigger-text { flex: 1; gap: 2px; }
+  .wsn-trigger-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--wsn-fg);
+  }
+  .wsn-trigger--rail .wsn-trigger-name { font-size: 18px; }
+  .wsn-trigger-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--wsn-muted);
+    transition: color 150ms;
+  }
+  .wsn-trigger-chev {
+    color: var(--wsn-muted);
+    transition: color 150ms, rotate 200ms var(--wsn-ease);
+  }
+  .wsn-trigger:hover .wsn-trigger-sub,
+  .wsn-trigger:hover .wsn-trigger-chev { color: var(--wsn-fg); }
+  .wsn-turn { transition: rotate 200ms var(--wsn-ease); }
+  .wsn-trigger[data-open] .wsn-turn,
+  .wsn-turned { rotate: 180deg; }
+
+  /* ── The panel: a native popover in the top layer. The UA hides it while closed, so only style it open. */
+  .wsn-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 14px;
+    border: 0;
+    border-radius: 26px;
+    overflow: visible;
+  }
+  .wsn-pop:popover-open {
+    display: flex;
+    flex-direction: column;
+  }
+  .wsn-scroll {
+    min-height: 0;
+    margin: 0 -4px;
+    padding: 0 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .wsn-scroll::-webkit-scrollbar { display: none; }
+  .wsn-section + .wsn-section,
+  .wsn-here + .wsn-section { margin-top: 12px; }
+  .wsn-label {
+    margin: 0;
+    padding: 0 4px 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--wsn-muted);
+  }
+  .wsn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .wsn-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px 6px;
+    border-radius: 16px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .wsn-chip-wrap { display: flex; }
+  .wsn-chip {
+    display: flex;
+    width: 56px;
+    height: 56px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wsn-raised) 85%, transparent);
+    box-shadow: var(--wsn-shadow), inset 0 0 0 1px var(--wsn-line);
+    transition: translate 300ms var(--wsn-ease), scale 300ms var(--wsn-ease), background-color 300ms, box-shadow 300ms;
+  }
+  .wsn-chip img { width: 28px; height: 28px; object-fit: contain; }
+  .wsn-tile:hover .wsn-chip {
+    translate: 0 -4px;
+    background: color-mix(in oklab, var(--p, var(--wsn-brand)) 12%, var(--wsn-raised));
+    box-shadow: var(--wsn-shadow), inset 0 0 0 1px color-mix(in oklab, var(--p, var(--wsn-brand)) 35%, transparent);
+  }
+  .wsn-tile:active .wsn-chip { scale: 0.95; }
+  .wsn-tile-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--wsn-muted);
+    transition: color 150ms;
+  }
+  .wsn-tile:hover .wsn-tile-name { color: var(--wsn-fg); }
+  .wsn-here {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px;
+    border-radius: 18px;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 150ms;
+  }
+  .wsn-here:hover { background: var(--wsn-hover); }
+  .wsn-here--gap { margin-top: 16px; }
+  .wsn-here-text { display: grid; flex: 1; line-height: 1.25; }
+  .wsn-here-name { font-size: 17px; font-weight: 600; color: var(--wsn-fg); }
+  .wsn-here-home { padding-right: 8px; font-size: 12px; font-weight: 500; color: var(--wsn-muted); }
+  .wsn-more {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--wsn-hover);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--wsn-fg2);
+    cursor: pointer;
+    transition: background-color 150ms, color 150ms;
+  }
+  .wsn-more:hover { background: var(--wsn-hover-strong); color: var(--wsn-fg); }
+  .wsn-vivid {
+    margin-top: 12px;
+    padding: 12px 4px 0;
+    border-top: 1px solid var(--wsn-line);
+  }
+  .wsn-vivid-head { display: flex; align-items: center; gap: 10px; }
+  .wsn-vivid-mark {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--wsn-brand);
+    color: var(--wsn-on-brand);
+  }
+  .wsn-vivid-mark .wsn-icon { width: 18px; height: 18px; }
+  .wsn-vivid-name { font-size: 15px; font-weight: 600; color: var(--wsn-fg); }
+  .wsn-vivid-new {
+    display: flex;
+    width: fit-content;
+    height: 40px;
+    margin-top: 10px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: var(--wsn-hover);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--wsn-fg);
+    text-decoration: none;
+    transition: background-color 150ms;
+  }
+  .wsn-vivid-new:hover { background: var(--wsn-hover-strong); }
+
+  /* ── The rail: THE sidebar. Floating glass by default; `--bare` inside a sheet or drawer. */
+  .wsn-rail {
+    position: sticky;
+    top: 12px;
+    display: flex;
+    width: 268px;
+    height: calc(100svh - 24px);
+    flex-shrink: 0;
+    flex-direction: column;
+    margin: 12px 0 12px 12px;
+    border-radius: 28px;
+  }
+  .wsn-rail--bare {
+    position: static;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+  }
+  .wsn-rail-head { flex-shrink: 0; padding: 12px 12px 8px; }
+  .wsn-rail-nav {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 12px 0;
+  }
+  .wsn-rail-group { display: flex; flex-direction: column; gap: 2px; }
+  .wsn-rail-group + .wsn-rail-group { margin-top: 16px; }
+  .wsn-rail-label { padding: 0 12px 4px; }
+  .wsn-row {
+    display: flex;
+    height: 44px;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--wsn-fg2);
+    text-decoration: none;
+    transition: background-color 150ms, color 150ms, box-shadow 150ms;
+  }
+  .wsn-row > svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--wsn-muted); }
+  .wsn-row:hover { background: var(--wsn-hover); color: var(--wsn-fg); }
+  .wsn-row:hover > svg { color: var(--wsn-fg); }
+  .wsn-row[aria-current="page"] {
+    background: var(--wsn-raised);
+    color: var(--wsn-fg);
+    box-shadow: var(--wsn-shadow);
+  }
+  .wsn-row[aria-current="page"] > svg { color: var(--wsn-brand-text); }
+  .wsn-row--soon,
+  .wsn-row--soon:hover { cursor: default; background: transparent; color: var(--wsn-disabled); }
+  .wsn-row-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wsn-soon {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wsn-fg) 6%, transparent);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--wsn-muted);
+  }
+  .wsn-badge {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--wsn-brand);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 20px;
+    color: var(--wsn-on-brand);
+  }
+  .wsn-credit {
+    margin: 0;
+    padding: 32px 12px 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--wsn-muted);
+  }
+  .wsn-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .wsn-credit a:hover { color: var(--wsn-fg); }
+}
+
+/* ── Glass needs something behind it (Owen, 7 Dec 2026: "add more of the glassmorphism effects"). A faint wash of
+   the platform's own colour on the canvas, fixed to the viewport. Put `ws-canvas` on <body> (DS apps). */
+.ws-canvas {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(60rem 38rem at -8% -12%, color-mix(in srgb, var(--color-brand-solid) 30%, transparent), transparent 70%),
+    radial-gradient(46rem 32rem at 108% 6%, color-mix(in srgb, var(--color-brand-solid) 20%, transparent), transparent 70%),
+    radial-gradient(56rem 36rem at 55% 115%, color-mix(in srgb, var(--color-brand-solid) 18%, transparent), transparent 72%);
+  background-attachment: fixed;
+}
+.dark .ws-canvas,
+.dark.ws-canvas {
+  background-image:
+    radial-gradient(60rem 38rem at -8% -12%, color-mix(in srgb, var(--color-brand-solid) 20%, transparent), transparent 70%),
+    radial-gradient(46rem 32rem at 108% 6%, color-mix(in srgb, var(--color-brand-solid) 12%, transparent), transparent 70%),
+    radial-gradient(56rem 36rem at 55% 115%, color-mix(in srgb, var(--color-brand-solid) 10%, transparent), transparent 72%);
+}
+
+/* ── The rail's rows fade out at the bottom instead of a hard cut (Owen's page note, 7 Dec 2026). The padding
+   equals the fade, so the last row is fully clear once you've scrolled to the end. */
+.ws-rail-fade {
+  padding-bottom: 2.5rem;
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.5rem), transparent);
+}
+
+/* ── Switcher motion (the Academy's, Owen 1 Dec 2026: "a cool pop-in"): the panel stretches out of its trigger
+   and settles; the rows and their chips follow a beat later. Opacity and transform only. */
+@keyframes ws-switch-stretch {
+  from { transform: translateY(-6px) scale(0.55, 0.3); }
+  to   { transform: none; }
+}
+@keyframes ws-switch-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes ws-switch-row {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes ws-switch-chip {
+  from { transform: scale(0.4) rotate(-12deg); }
+  to   { transform: none; }
+}
+.wsn-pop:popover-open {
+  animation:
+    ws-switch-stretch 640ms var(--wsn-ease) backwards,
+    ws-switch-fade 140ms ease-out backwards;
+}
+.wsn-pop [data-switch-row] {
+  animation: ws-switch-row 420ms var(--wsn-ease) backwards;
+  animation-delay: calc(70ms + var(--i, 0) * 24ms);
+}
+.wsn-pop [data-switch-chip] {
+  animation: ws-switch-chip 560ms var(--wsn-ease) backwards;
+  animation-delay: calc(110ms + var(--i, 0) * 24ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wsn-pop:popover-open { animation: ws-switch-fade 120ms ease-out backwards; }
+  .wsn-pop [data-switch-row],
+  .wsn-pop [data-switch-chip] { animation: none; }
+  .wsn-chip,
+  .wsn-turn { transition: none; }
+}
