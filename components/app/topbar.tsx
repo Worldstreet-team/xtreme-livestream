@@ -8,7 +8,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MagnifyingGlass, SignIn, X, ArrowLeft } from "@/components/icons";
 import { VividLauncher } from "@/components/vivid/vivid-voice-control";
 import { PointsChip } from "@/components/app/points-chip";
-import { BrandLockup } from "@/components/ui/brand-mark";
 import { apiFetch } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useUnreadThreads } from "@/lib/messaging";
@@ -167,9 +166,6 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
           {/* Messages live in the drawer on a phone, so the way in says when something's waiting. */}
           {user && unreadThreads > 0 && <span aria-hidden className="absolute top-1.5 right-1 size-2.5 rounded-full bg-chili ring-2 ring-background" />}
         </button>
-        <Link href="/explore" className="flex shrink-0 items-center md:hidden" aria-label="Xtream home">
-          <BrandLockup size={26} wordSize={19} />
-        </Link>
       </div>
 
       {/* Search: dead centre on desktop; a row over the whole bar on phones. */}
