@@ -33,7 +33,6 @@ import { formatNumber } from "@/lib/categories";
 import { UnreadNumber, useUnreadBadge } from "@/components/app/messages/unread-badge";
 import { useEffect, useRef, useState } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { BrandMark } from "@/components/ui/brand-mark";
 import { WolfIcon } from "@/components/ui/wolf-icon";
 import { MobileTabBar } from "@/components/app/mobile-tabbar";
 import { PhoneDrawer } from "@/components/app/phone-drawer";
@@ -382,17 +381,8 @@ export function Sidebar({
       >
         {/* Brand, with the collapse control beside it — up top, where the
             rail's own controls belong (owner, 2026-09-23). */}
-        <div className={cn("animate-rise flex h-16 shrink-0 items-center", narrow ? "flex-col justify-center gap-0.5 pt-1" : "justify-between pr-3 pl-5")}>
-          <Tip label="Xtream home" side="right" disabled={!narrow}>
-          <Link href="/" className="group flex items-center gap-2.5" aria-label={narrow ? "Xtream home" : undefined}>
-            <span className="flex size-[38px] items-center justify-center">
-              <BrandMark size={30} />
-            </span>
-            {!narrow && (
-              <span className="text-[22px] font-bold tracking-tight text-foreground">Xtream</span>
-            )}
-          </Link>
-          </Tip>
+        <div className={cn("animate-rise flex h-16 shrink-0 items-center", narrow ? "flex-col justify-center gap-0.5 pt-1" : "justify-end pr-3 pl-5")}>
+          {/* The switcher below is the logo and the name (Owen, 7 Dec: the logo is the switcher), so no second mark here. */}
           {onToggle && (
             <Tip label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} side="right">
             <button
