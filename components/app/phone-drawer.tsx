@@ -143,7 +143,7 @@ export function PhoneDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => (drag.current = null)}
-        className="drawer-obj absolute inset-y-0 left-0 flex w-[82vw] max-w-[340px] flex-col rounded-r-overlay pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] motion-reduce:transition-none"
+        className="liquid-glass absolute inset-y-0 left-0 flex w-[82vw] max-w-[340px] flex-col rounded-r-overlay pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] motion-reduce:transition-none"
         style={{
           transform: shown ? "translateX(0)" : "translateX(-104%)",
           transition: `transform ${shown ? 380 : 260}ms ${shown ? SPRING : "cubic-bezier(0.4, 0, 1, 1)"}`,
@@ -227,6 +227,15 @@ export function PhoneDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
             WorldStreet
           </p>
           <LauncherGrid className="px-1" />
+
+          {/* The design system's licence asks for a visible credit (Joshua Miller). */}
+          <p className="px-3.5 pt-6 pb-1 text-[12px] leading-relaxed text-muted-foreground">
+            Built with the{" "}
+            <a href="https://worldstreet-ds.vercel.app" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              WorldStreet design system
+            </a>{" "}
+            by Joshua Miller
+          </p>
         </div>
 
         {user && (

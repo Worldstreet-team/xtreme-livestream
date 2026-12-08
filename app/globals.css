@@ -1,10 +1,69 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Joshua Miller's WorldStreet design system (adopted 8 Dec 2026): its tokens, fonts (Geist, Geist Mono, Manrope),
+   liquid glass and the Xstream brand (data-platform="xtream" on <html>, app/layout.tsx). worldstreet/ is synced
+   from the @worldstreet registry (`npx shadcn@latest add @worldstreet/foundation --overwrite`); never edit it
+   here and never run its setup.mjs on this file. Xstream keeps its own token NAMES (--ground, --surface, --chili,
+   --ink …); their VALUES come from the DS in the "design system" block after the light theme. */
+@import "../worldstreet/styles/index.css";
 @import "./design-system.css";
+/* The WorldStreet navigation kit: ws/nav/. */
 @import "../ws/nav/nav.css";
 
 @custom-variant dark (&:is(.dark *));
+
+/* The DS replaces Tailwind's default scales with its own (text-14, shadow-raised …). Xstream keeps its density:
+   the defaults it uses come back here, after the DS. Tailwind v4's own values (as in Crypto's globals). */
+@theme {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(2 / 1.5);
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: calc(2.25 / 1.875);
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: calc(2.5 / 2.25);
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1;
+  --text-7xl: 4.5rem;
+  --text-7xl--line-height: 1;
+  --font-weight-thin: 100;
+  --font-weight-extralight: 200;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
+  --leading-tight: 1.25;
+  --leading-snug: 1.375;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.625;
+  --leading-loose: 2;
+  --tracking-tighter: -0.05em;
+  --tracking-tight: -0.025em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.025em;
+  --tracking-wider: 0.05em;
+  --tracking-widest: 0.1em;
+  --shadow-2xs: 0 1px rgb(0 0 0 / 0.05);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+}
 /* Room for a picture beside a panel: wide screens, and tablets (or big
    phones) held sideways. The producer console's side-by-side layout. */
 @custom-variant desk {
@@ -28,9 +87,8 @@
   --color-stem: var(--brand-green);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-poppins: var(--font-poppins);
+  /* font-sans and font-mono come from the DS (Geist, Geist Mono). The WorldSpace house slides' Poppins is Manrope now. */
+  --font-poppins: var(--ws-font-family-brand);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -93,75 +151,6 @@
   --radius-2xl: calc(var(--radius) + 4px);
   --radius-3xl: calc(var(--radius) + 6px);
   --radius-4xl: calc(var(--radius) + 8px);
-}
-
-:root {
-  --background: var(--ground);
-  --foreground: #f6f1ee;
-  --card: var(--surface);
-  --card-foreground: #f6f1ee;
-  --popover: var(--surface-raised);
-  --popover-foreground: #f6f1ee;
-  --primary: var(--chili);
-  --primary-foreground: #ffffff;
-  --secondary: var(--control);
-  --secondary-foreground: #f6f1ee;
-  --muted: var(--surface-raised);
-  --muted-foreground: #a89f9a;
-  --accent: var(--surface-hover);
-  --accent-foreground: #f6f1ee;
-  --destructive: #ff939d;
-  --border: var(--hairline-color);
-  --input: rgb(255 255 255 / 0.07);
-  --ring: var(--ember);
-  --chart-1: var(--brand-red);
-  --chart-2: var(--ember);
-  --chart-3: var(--brand-deep);
-  --chart-4: var(--brand-green);
-  --chart-5: var(--live);
-  --radius: 0.625rem;
-  --sidebar: #110c0d;
-  --sidebar-foreground: #f6f1ee;
-  --sidebar-primary: var(--chili);
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--surface-raised);
-  --sidebar-accent-foreground: #f6f1ee;
-  --sidebar-border: var(--hairline-color);
-  --sidebar-ring: var(--ember);
-}
-
-.dark {
-  --background: var(--ground);
-  --foreground: #f6f1ee;
-  --card: var(--surface);
-  --card-foreground: #f6f1ee;
-  --popover: var(--surface-raised);
-  --popover-foreground: #f6f1ee;
-  --primary: var(--chili);
-  --primary-foreground: #ffffff;
-  --secondary: var(--control);
-  --secondary-foreground: #f6f1ee;
-  --muted: var(--surface-raised);
-  --muted-foreground: #a89f9a;
-  --accent: var(--surface-hover);
-  --accent-foreground: #f6f1ee;
-  --destructive: #ff939d;
-  --border: var(--hairline-color);
-  --input: rgb(255 255 255 / 0.07);
-  --ring: var(--ember);
-  --chart-1: var(--brand-red);
-  --chart-2: var(--ember);
-  --chart-3: var(--brand-deep);
-  --chart-4: var(--brand-green);
-  --chart-5: var(--live);
-  --sidebar: #110c0d;
-  --sidebar-foreground: #f6f1ee;
-  --sidebar-primary: var(--chili);
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--surface-raised);
-  --sidebar-accent-foreground: #f6f1ee;
-  --sidebar-border: var(--hairline-color);
-  --sidebar-ring: var(--ember);
 }
 
 /* ---- Themes -------------------------------------------------------------
@@ -276,6 +265,63 @@
   --elevation-popover: inset 0 0 0 1px rgb(40 22 14 / 0.08), 0 20px 48px -20px rgb(60 30 20 / 0.3);
 }
 
+/* ---- Joshua Miller's WorldStreet design system (8 Dec 2026) ----------
+   Rebrand by repointing: on <html> Xstream's own roles read the DS's values in both themes (the DS switches on
+   html.dark, which lib/theme.ts and the head script keep in step with data-theme). Islands (data-theme="dark" on
+   a subtree: sheets and players over video) keep the Afterglow values above, so the picture rooms look as they
+   did. Not repointed on purpose: Ember, Value (money gold), Heat, Foil and the glows, the brand's own moments. */
+:root,
+:root[data-theme] {
+  --ground: var(--ws-bg-canvas);
+  --surface: var(--ws-surface-default);
+  --surface-raised: var(--ws-surface-elevated);
+  --surface-hover: var(--ws-surface-hover);
+  --control: var(--ws-surface-hover);
+  --control-hover: var(--ws-surface-strong);
+  --hairline-color: var(--ws-border-subtle);
+  --border-control: var(--ws-border-default);
+  --ink: var(--ws-text-primary);
+  --ink-muted: var(--ws-text-muted);
+  --subtle: var(--ws-text-secondary);
+  --faint: var(--ws-text-muted);
+  --tint: var(--ws-text-primary);
+  --inverse: var(--ws-inverse-solid);
+  --on-inverse: var(--ws-inverse-on-solid);
+  --field: var(--ws-surface-hover);
+  --rail: var(--ws-bg-subtle);
+  /* Chili is the platform brand: the DS's Xstream scarlet. -hi is its text stop, -lo its pressed fill. */
+  --chili: var(--ws-brand-solid);
+  --chili-hi: var(--ws-brand-text);
+  --chili-lo: var(--ws-brand-solid-hover);
+  --success: var(--ws-success-text);
+  --warning: var(--ws-warning-text);
+  --info: var(--ws-info-text);
+  --destructive-ink: var(--ws-error-text);
+  --tone-red: var(--ws-error-bg-subtle);
+  --tone-red-hover: var(--ws-error-bg-hover);
+  --tone-ember: var(--ws-dispute-bg-subtle);
+  --tone-ember-hover: var(--ws-dispute-bg-hover);
+  --tone-amber: var(--ws-warning-bg-subtle);
+  --tone-amber-hover: var(--ws-warning-bg-hover);
+  --tone-green: var(--ws-success-bg-subtle);
+  --tone-green-hover: var(--ws-success-bg-hover);
+  --tone-green-ink: var(--ws-success-text);
+  --tone-sky: var(--ws-info-bg-subtle);
+  --tone-sky-hover: var(--ws-info-bg-hover);
+  --tone-sky-ink: var(--ws-info-text);
+  --lift: var(--ws-shadow-raised);
+  --elevation-floating: var(--ws-shadow-overlay);
+  --elevation-popover: var(--ws-shadow-overlay);
+  /* Xstream keeps its own corners (10px base; the owner asked for tighter ones on 23 Sep). */
+  --radius: 0.625rem;
+  /* The DS fonts under the names the app's CSS reads: Geist for text, Manrope for display and money figures
+     (font-wide, font-money, ds-display read --font-display). next/font no longer sets these. */
+  --font-sans: var(--ws-font-body);
+  --font-display: var(--ws-font-family-brand);
+  --font-geist-sans: var(--ws-font-family-ui);
+  --font-geist-mono: var(--ws-font-family-mono);
+}
+
 /* Derived tokens, restated wherever a theme is set. */
 :root,
 [data-theme] {
@@ -304,7 +350,15 @@
 /* On paper a skeleton or muted fill is a shade darker than the ground. */
 :root[data-theme="light"],
 [data-theme="light"] {
-  --muted: #ece6e1;
+  --muted: var(--surface-hover);
+}
+
+/* The DS's type rule: headings 24px and up are Manrope. In the base layer, so a font utility on the same element
+   (font-mono on a big figure) still wins. */
+@layer base {
+  :where(.text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-title, .text-display) {
+    font-family: var(--ws-font-family-brand);
+  }
 }
 
 @layer base {
@@ -786,20 +840,6 @@ html[data-studio-live] [data-app-main] { margin-left: 0 !important; }
   backdrop-filter: blur(22px) saturate(1.4);
   box-shadow: inset 0 1px 0 rgba(255, 236, 230, 0.1);
 }
-/* The phone's side menu: frosted glass, no edge line (owner, 2026-09-28:
-   "remove those borders and add some glass"). A solid surface where the
-   browser can't blur. */
-.drawer-obj {
-  background: var(--surface);
-  box-shadow: 24px 0 64px rgba(0, 0, 0, 0.55);
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .drawer-obj {
-    background: color-mix(in srgb, var(--surface) 72%, transparent);
-    -webkit-backdrop-filter: blur(28px) saturate(1.5);
-    backdrop-filter: blur(28px) saturate(1.5);
-  }
-}
 
 /* Light: the tab bar frosts the paper instead of the night, and the sheet
    and drawer drop their lit edge for a warm, short shadow. Sheets that sit
@@ -811,16 +851,10 @@ html[data-studio-live] [data-app-main] { margin-left: 0 !important; }
 [data-theme="light"] .sheet-obj {
   box-shadow: 0 -18px 48px rgb(60 30 20 / 0.14);
 }
-[data-theme="light"] .drawer-obj {
-  box-shadow: 18px 0 48px rgb(60 30 20 / 0.16);
-}
 [data-theme="dark"] .tabbar-glass {
   background: rgb(11 7 8 / 0.78);
   box-shadow: inset 0 1px 0 rgba(255, 236, 230, 0.1);
 }
 [data-theme="dark"] .sheet-obj {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 -24px 64px rgba(0, 0, 0, 0.65);
-}
-[data-theme="dark"] .drawer-obj {
-  box-shadow: 24px 0 64px rgba(0, 0, 0, 0.55);
 }

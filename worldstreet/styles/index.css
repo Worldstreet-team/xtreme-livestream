@@ -1,0 +1,16 @@
+/* entry for installed projects: the fonts, then every worldstreet style. the site loads fonts with next/font instead */
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/manrope";
+@import "./tokens.css";
+@import "./typography.css";
+@import "./spacing.css";
+@import "./sizing.css";
+@import "./radius.css";
+@import "./border.css";
+@import "./shadow.css";
+@import "./opacity.css";
+@import "./motion.css";
+@import "./z-index.css";
+@import "./breakpoint.css";
+@import "./worldstreet-base.css";

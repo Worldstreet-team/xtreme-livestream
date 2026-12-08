@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, DM_Sans, Archivo, Poppins } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { APP_ORIGIN, HUB_REGISTER, HUB_SIGN_IN, isLocalClerk } from "@/lib/auth-urls";
 import { AuthProvider } from "@/lib/auth-context";
@@ -7,32 +6,9 @@ import { THEME_SCRIPT } from "@/lib/theme-script";
 import { AccountThemeSync, ThemeSync } from "@/components/app/theme-switch";
 import "./globals.css";
 
-const dmSans = DM_Sans({subsets:['latin'],variable:'--font-sans'});
-
-// Headlines, numbers, the whole voice. Loaded as the variable font with
-// its width axis, because Afterglow (2026-09-23) speaks through it: wide
-// (118%) for display, widest and thin (125%, 300) for money — the
-// watch-dial numerals borrowed from Gold Floor — and condensed where a
-// broadcast strap needs to fit. `font-wide` and `font-money` set these.
-const archivo = Archivo({
-  subsets: ["latin"],
-  axes: ["wdth"],
-  variable: "--font-display",
-});
-
-// The socials (WorldSpace) display face, for the house slides in the right
-// rail that are drawn on that platform's grammar.
-const poppins = Poppins({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-poppins" });
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// Fonts come from Joshua Miller's WorldStreet design system (worldstreet/styles, imported by globals.css): Geist
+// for the UI, Manrope for headings, display and money figures, Geist Mono for code. They replaced DM Sans, Archivo
+// and Poppins on 8 Dec 2026; app/globals.css points the old font variables at them.
 
 export const metadata: Metadata = {
   title: "Xtream Worldstreet — Crypto Livestreaming Platform",
@@ -106,12 +82,13 @@ export default function RootLayout({
   return (
     <ClerkAuthProvider>
       {/* The head script sets data-theme before paint, so <html> differs from the server's on purpose. */}
-      <html lang="en" className={`${dmSans.variable} ${archivo.variable} ${poppins.variable} dark`} suppressHydrationWarning>
+      {/* data-platform="xtream": the DS's Xstream brand (scarlet) and focus colours; the switcher reads it too. */}
+      <html lang="en" data-platform="xtream" className="dark" suppressHydrationWarning>
         <head>
           <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         </head>
         <body
-          className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
+          className="antialiased bg-background text-foreground"
         >
           <ThemeSync />
           <AuthProvider>

@@ -437,6 +437,16 @@ export function Sidebar({
 
           <div className="flex-1" />
 
+          {/* The design system's licence asks for a visible credit (Joshua Miller). */}
+          {!narrow && (
+            <p className="px-3 pt-6 text-[12px] leading-relaxed text-muted-foreground">
+              Built with the{" "}
+              <a href="https://worldstreet-ds.vercel.app" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                WorldStreet design system
+              </a>{" "}
+              by Joshua Miller
+            </p>
+          )}
         </div>
 
         {/* The foot: the Wolf race, then the account — pinned, never scrolled

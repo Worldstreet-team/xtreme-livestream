@@ -48,7 +48,7 @@ function getColorFromName(name: string): string {
   const colors = [
     "bg-control text-foreground/85",
     "bg-control-hover text-foreground/85",
-    "bg-[#3a2c2d] text-foreground/85",
+    "bg-tone-red text-foreground/85",
     "bg-chili/25 text-chili-hi",
     "bg-ember/20 text-ember-hi",
   ];

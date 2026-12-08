@@ -686,7 +686,7 @@ function ActivityTile({ ledger }: { ledger: Rewards["ledger"] }) {
 
 function PayoutsTile({ payouts }: { payouts: PayoutRow[] }) {
   const tone = useMemo(
-    () => ({ paid: "text-[#95D477]", pending: "text-[#FFC16E]", failed: "text-chili-hi" }) as Record<PayoutRow["status"], string>,
+    () => ({ paid: "text-success", pending: "text-warning", failed: "text-chili-hi" }) as Record<PayoutRow["status"], string>,
     [],
   );
   return (

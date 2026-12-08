@@ -4712,7 +4712,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
               <div key={t.id} className="flex animate-in items-center gap-2 rounded-full bg-black/80 py-1 pr-3.5 pl-1.5 slide-in-from-left-4">
                 <GiftArt emoji={t.emoji} size={30} />
                 <span className="max-w-[9rem] truncate text-xs font-semibold">{t.username}</span>
-                <span className="flex items-center gap-0.5 text-xs font-bold text-yellow-300"><CurrencyDollar size={12} />{t.amountLabel.replace("$", "")}</span>
+                <span className="flex items-center gap-0.5 text-xs font-bold text-amber-300"><CurrencyDollar size={12} />{t.amountLabel.replace("$", "")}</span>
               </div>
             ))}
           </div>

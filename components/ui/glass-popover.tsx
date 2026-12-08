@@ -58,7 +58,8 @@ export function GlassPopover({
       data-glass-popover
       style={style}
       className={cn(
-        "animate-rise z-[70] overflow-hidden rounded-panel bg-popover shadow-popover",
+        // The DS's liquid glass (Joshua Miller's WorldStreet design system): portaled, so no mask or filter sits above it.
+        "liquid-glass animate-rise z-[70] overflow-hidden rounded-panel",
         className
       )}
     >
