@@ -203,7 +203,7 @@ export function HeldStreamPill({ held }: { held: HeldStream | null }) {
   return (
     <Link
       href="/studio?resume=1"
-      className="press fixed inset-x-3 bottom-[calc(3.75rem+env(safe-area-inset-bottom)+0.75rem)] z-40 flex items-center gap-2.5 rounded-full bg-chili py-2 pr-2 pl-3.5 text-white shadow-[0_12px_28px_rgba(0,0,0,0.45)] motion-safe:animate-[pop-in_320ms_var(--ease-spring)_both] md:hidden"
+      className="press fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom)+0.75rem)] z-40 flex items-center gap-2.5 rounded-full bg-chili py-2 pr-2 pl-3.5 text-white shadow-[0_12px_28px_rgba(0,0,0,0.45)] motion-safe:animate-[pop-in_320ms_var(--ease-spring)_both] md:hidden"
     >
       <Warning size={16} weight="fill" className="shrink-0" />
       <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{copy.heading}</span>

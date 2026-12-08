@@ -77,7 +77,7 @@ function OptionBody({ start, label, hint }: { start: boolean; label: string; hin
  * stream is holding" pill already sits down there: both are your live
  * state, and both open the studio.
  */
-const FLOATING = false;
+const FLOATING = true;
 
 /**
  * Go live as the middle tab of the phone's tab bar: a solid Chili tile with
@@ -187,7 +187,7 @@ export function GoLiveFab({ held = false }: { held?: boolean }) {
   if (session || held) return null;
 
   const place =
-    "fixed right-4 bottom-[calc(3.75rem+env(safe-area-inset-bottom)+1rem)] z-40 md:hidden";
+    "fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom)+1rem)] z-40 md:hidden";
   const face =
     "press flex items-center justify-center rounded-full bg-chili text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)] transition-[filter] hover:brightness-110 motion-safe:animate-[pop-in_320ms_var(--ease-spring)_both]";
 

@@ -33,8 +33,8 @@ const GLIDE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const CORNERS: Record<Corner, string> = {
   tl: "left-3 top-[calc(env(safe-area-inset-top)+4.25rem)] md:left-[calc(var(--rail-w,0px)+1rem)] md:top-20",
   tr: "right-3 top-[calc(env(safe-area-inset-top)+4.25rem)] md:right-4 md:top-20",
-  bl: "left-3 bottom-[calc(3.75rem+env(safe-area-inset-bottom)+0.75rem)] md:left-[calc(var(--rail-w,0px)+1rem)] md:bottom-4",
-  br: "right-3 bottom-[calc(3.75rem+env(safe-area-inset-bottom)+0.75rem)] md:right-4 md:bottom-4",
+  bl: "left-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom)+0.75rem)] md:left-[calc(var(--rail-w,0px)+1rem)] md:bottom-4",
+  br: "right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom)+0.75rem)] md:right-4 md:bottom-4",
 };
 
 function reducedMotion() {

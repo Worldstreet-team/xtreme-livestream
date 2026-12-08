@@ -18,11 +18,19 @@ export type RailItem = {
   icon?: React.ReactNode
   active?: boolean
   badge?: React.ReactNode
-  onClick?: () => void
+  onClick?: (e: React.MouseEvent) => void
   /** No page yet: listed, not linked. */
   soon?: boolean
 }
 export type RailSection = { label?: string; items: RailItem[] }
+/** What the rail hands its link component: a plain <a> and next/link both take it (a router Link that wants `to` needs a one-line adapter). */
+export type RailLinkProps = {
+  href: string
+  className?: string
+  onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void
+  "aria-current"?: "page"
+  children?: React.ReactNode
+}
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ")
 
@@ -43,7 +51,7 @@ export function WsRail({
   /** Extra content after the rows. */
   children?: React.ReactNode
   /** The app's link component (next/link). */
-  linkAs?: React.ElementType
+  linkAs?: React.ElementType<RailLinkProps>
   bare?: boolean
   className?: string
 }) {

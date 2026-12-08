@@ -4,7 +4,7 @@
    STANDALONE: every colour reads Joshua Miller's DS tokens (--ws-*) and falls back to its own where the DS isn't
    loaded, with the platform's own colour (--wsn-platform, set by the components) as the brand. So the same file
    works on a DS app and on one that isn't migrated yet.
-   Import it AFTER `@import "tailwindcss"` (it sits in the components layer, so an app's utilities still win). */
+   Import it after Tailwind and the app's other styles (it sits in the components layer, so the app's utilities still win). */
 
 @layer components {
   /* ── Tokens. Light fallbacks here, dark ones below; the DS's own values win wherever they exist. */
@@ -494,4 +494,140 @@
   .wsn-pop [data-switch-chip] { animation: none; }
   .wsn-chip,
   .wsn-turn { transition: none; }
+}
+
+/* ── The phone dock (<WsDock>): Crypto's floating capsule for every dashboard (Owen, 8 Dec 2026). */
+@layer components {
+  .wsn-dock {
+    position: fixed;
+    inset: auto 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
+    z-index: 50;
+    pointer-events: none;
+  }
+  @media (min-width: 768px) { .wsn-dock:not(.wsn-dock--lg) { display: none; } }
+  @media (min-width: 1024px) { .wsn-dock--lg { display: none; } }
+  .wsn-dock-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 24rem;
+    margin: 0 auto;
+    padding: 6px;
+    border-radius: 999px;
+    pointer-events: auto;
+  }
+  .wsn-dock-item {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 7px 4px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--wsn-muted);
+    text-decoration: none;
+    transition: background-color 150ms var(--wsn-ease), color 150ms, scale 150ms var(--wsn-ease);
+  }
+  .wsn-dock-item svg { width: 20px; height: 20px; flex-shrink: 0; }
+  .wsn-dock-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wsn-dock-item:active { scale: 0.94; }
+  .wsn-dock-item[aria-current="page"] {
+    background: var(--wsn-hover-strong);
+    box-shadow: inset 0 0 0 1px var(--wsn-line);
+    color: var(--wsn-fg);
+  }
+  .wsn-dock-item[aria-current="page"] svg { color: var(--wsn-brand-text); }
+  /* The middle button: the WorldStreet mark, round, a little proud of the bar. */
+  .wsn-trigger--dock {
+    margin: -4px 6px;
+    padding: 0;
+    border-radius: 50%;
+    transition: scale 180ms var(--wsn-ease), box-shadow 220ms var(--wsn-ease);
+  }
+  .wsn-trigger--dock .wsn-logo {
+    border-radius: 50%;
+    transition: rotate 420ms cubic-bezier(0.22, 1.2, 0.36, 1), scale 420ms cubic-bezier(0.22, 1.2, 0.36, 1);
+  }
+  .wsn-trigger--dock:active { scale: 0.9; }
+  .wsn-trigger--dock[data-open] { box-shadow: 0 0 0 5px color-mix(in srgb, var(--wsn-brand) 26%, transparent); }
+  .wsn-trigger--dock[data-open] .wsn-logo { rotate: -10deg; scale: 0.9; }
+  /* Bottom room for a page's scroller, while the dock shows. */
+  @media (max-width: 767.98px) { .wsn-dock-space { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); } }
+  .wsn-sheet-handle {
+    display: block;
+    flex-shrink: 0;
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wsn-fg) 18%, transparent);
+  }
+}
+
+/* ── The dock's sheet: the same panel, rising out of the dock and settling with a small overshoot, the page dimmed
+   and softened behind it; it sinks back on close (transitions, so the exit is animated too). Opacity and transform. */
+.wsn-pop.wsn-pop--sheet {
+  inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px;
+  width: auto;
+  max-width: 30rem;
+  max-height: min(86dvh, 44rem);
+  margin: 0 auto;
+  padding-top: 8px;
+  border-radius: 30px;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  transform: translateY(32%) scale(0.86);
+  transition:
+    transform 260ms cubic-bezier(0.4, 0, 1, 1),
+    opacity 200ms ease-in,
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+.wsn-pop.wsn-pop--sheet:popover-open {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 520ms cubic-bezier(0.22, 1.2, 0.36, 1),
+    opacity 160ms ease-out,
+    overlay 520ms allow-discrete,
+    display 520ms allow-discrete;
+}
+@starting-style {
+  .wsn-pop.wsn-pop--sheet:popover-open { opacity: 0; transform: translateY(32%) scale(0.86); }
+}
+.wsn-pop--sheet::backdrop {
+  background: rgb(0 0 0 / 0);
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
+  transition: background-color 260ms ease, backdrop-filter 260ms ease, -webkit-backdrop-filter 260ms ease, overlay 260ms allow-discrete, display 260ms allow-discrete;
+}
+.wsn-pop--sheet:popover-open::backdrop {
+  background: rgb(0 0 0 / 0.4);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+@starting-style {
+  .wsn-pop--sheet:popover-open::backdrop { background: rgb(0 0 0 / 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+}
+@keyframes ws-sheet-row {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+.wsn-pop--sheet [data-switch-row] {
+  animation: ws-sheet-row 460ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards;
+  animation-delay: calc(110ms + var(--i, 0) * 26ms);
+}
+.wsn-pop--sheet [data-switch-chip] { animation-delay: calc(160ms + var(--i, 0) * 26ms); }
+@media (prefers-reduced-motion: reduce) {
+  .wsn-pop.wsn-pop--sheet,
+  .wsn-pop.wsn-pop--sheet:popover-open { transform: none; transition: opacity 120ms ease-out, overlay 120ms allow-discrete, display 120ms allow-discrete; }
+  .wsn-pop--sheet [data-switch-row] { animation: none; }
+  .wsn-trigger--dock,
+  .wsn-trigger--dock .wsn-logo,
+  .wsn-dock-item { transition: none; }
 }

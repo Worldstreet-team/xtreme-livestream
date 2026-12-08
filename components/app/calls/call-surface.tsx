@@ -829,7 +829,7 @@ function CallDock({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
-      className="msg-lift fixed right-3 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-[62] w-[240px] cursor-grab touch-none select-none active:cursor-grabbing md:right-6 md:bottom-28"
+      className="msg-lift fixed right-3 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-[62] w-[240px] cursor-grab touch-none select-none active:cursor-grabbing md:right-6 md:bottom-28"
       role="region"
       aria-label={`Call with ${peer.name}`}
     >
@@ -896,7 +896,7 @@ function RejoinPill() {
   const record = call.rejoinable;
   if (!record) return null;
   return (
-    <div className="msg-lift fixed right-3 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-[62] flex items-center gap-2 rounded-full bg-surface-raised py-1.5 pr-1.5 pl-2 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] md:right-6 md:bottom-28">
+    <div className="msg-lift fixed right-3 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-[62] flex items-center gap-2 rounded-full bg-surface-raised py-1.5 pr-1.5 pl-2 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] md:right-6 md:bottom-28">
       <UserAvatar src={record.peer.avatar} name={record.peer.name} size={32} className="size-8" />
       <span className="pr-1 text-[13px] leading-tight text-foreground">
         <span className="block font-semibold">Call with {record.isGroup ? record.peer.name : record.peer.name.split(" ")[0]} dropped</span>
@@ -926,7 +926,7 @@ function FailureToast({ message, onClose }: { message: string; onClose: () => vo
   return (
     <div
       role="alert"
-      className="msg-lift fixed right-3 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-[62] flex max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-full bg-surface-raised py-2 pr-2 pl-4 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] md:right-6 md:bottom-28"
+      className="msg-lift fixed right-3 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-[62] flex max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-full bg-surface-raised py-2 pr-2 pl-4 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] md:right-6 md:bottom-28"
     >
       <WarningCircle size={16} className="shrink-0 text-chili-hi" aria-hidden />
       <span className="text-[13px] text-foreground">{message}</span>

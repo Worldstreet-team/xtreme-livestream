@@ -158,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         data-app-main
         className={cn(
           "flex min-h-screen flex-col transition-[margin] duration-300 md:ml-[var(--rail-w)] md:pb-0",
-          phoneChromeless ? "pb-0" : "pb-[calc(3.75rem+env(safe-area-inset-bottom))]",
+          phoneChromeless ? "pb-0" : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
         )}
         style={{ "--rail-w": narrow ? RAIL_COLLAPSED : RAIL_OPEN } as React.CSSProperties}
       >

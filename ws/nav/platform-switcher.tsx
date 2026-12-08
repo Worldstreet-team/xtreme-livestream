@@ -184,12 +184,15 @@ function SwitcherPopup({
   align,
   popRef,
   onOpenChange,
+  sheet = false,
 }: {
   current: string
   name: string
   homeHref: string
   anchor: React.RefObject<HTMLElement | null>
   align: "start" | "end"
+  /** A sheet rising from the bottom of the screen (the phone dock), placed by CSS instead of under the anchor. */
+  sheet?: boolean
   popRef: React.RefObject<HTMLDivElement | null>
   onOpenChange?: (open: boolean) => void
 }) {
@@ -200,7 +203,9 @@ function SwitcherPopup({
   React.useEffect(() => {
     const pop = popRef.current
     if (!pop) return
+    let closing: ReturnType<typeof setTimeout> | undefined
     const place = () => {
+      if (sheet) return
       const a = anchor.current?.getBoundingClientRect()
       if (!a) return
       const vw = document.documentElement.clientWidth
@@ -219,7 +224,10 @@ function SwitcherPopup({
     }
     const onToggle = (e: Event) => {
       const isOpen = (e as Event & { newState?: string }).newState === "open"
-      setOpen(isOpen)
+      clearTimeout(closing)
+      // The sheet slides out (nav.css), so its rows stay until it has gone.
+      if (!isOpen && sheet) closing = setTimeout(() => setOpen(false), 320)
+      else setOpen(isOpen)
       change.current?.(isOpen)
       if (isOpen) {
         window.addEventListener("resize", place)
@@ -232,12 +240,13 @@ function SwitcherPopup({
     pop.addEventListener("beforetoggle", onBefore)
     pop.addEventListener("toggle", onToggle)
     return () => {
+      clearTimeout(closing)
       pop.removeEventListener("beforetoggle", onBefore)
       pop.removeEventListener("toggle", onToggle)
       window.removeEventListener("resize", place)
       window.removeEventListener("scroll", place, true)
     }
-  }, [anchor, align, popRef])
+  }, [anchor, align, popRef, sheet])
 
   return (
     <div
@@ -246,8 +255,9 @@ function SwitcherPopup({
       role="dialog"
       aria-label={TITLE}
       style={tint(current)}
-      className="wsn wsn-glass wsn-pop"
+      className={cx("wsn wsn-glass wsn-pop", sheet && "wsn-pop--sheet")}
     >
+      {sheet && <span aria-hidden className="wsn-sheet-handle" />}
       {/* Scrolls when "All platforms" overflows, but never shows a bar (Owen's page note, 7 Dec 2026). */}
       <div className="wsn-scroll">{open && <SwitchPanel current={current} name={name} homeHref={homeHref} />}</div>
     </div>
@@ -259,6 +269,7 @@ function SwitcherPopup({
  *  - `rail`: the rail's title, a filled 64px button: logo, name, "Switch platform", up-down chevrons.
  *    `collapsed` = the logo only (an icon rail).
  *  - `bar`: the top bar's logo + name + chevron, for platforms without a rail and for phones.
+ *  - `dock`: the round WorldStreet button in the middle of the phone dock (<WsDock>); the panel rises as a sheet.
  */
 export function PlatformSwitcher({
   current,
@@ -274,12 +285,13 @@ export function PlatformSwitcher({
   name?: string
   /** Where "You're on <platform>" goes. */
   homeHref?: string
-  variant?: "rail" | "bar"
+  variant?: "rail" | "bar" | "dock"
   collapsed?: boolean
   className?: string
 }) {
   const label = nameOf(current, name)
   const rail = variant === "rail"
+  const dock = variant === "dock"
   const icon = rail && collapsed
   const btn = React.useRef<HTMLButtonElement>(null)
   const pop = React.useRef<HTMLDivElement>(null)
@@ -299,10 +311,10 @@ export function PlatformSwitcher({
         title="Switch platforms"
         data-open={open || undefined}
         style={tint(current)}
-        className={cx("wsn wsn-trigger", rail ? "wsn-trigger--rail" : "wsn-trigger--bar", icon && "wsn-trigger--icon", className)}
+        className={cx("wsn wsn-trigger", dock ? "wsn-trigger--dock" : rail ? "wsn-trigger--rail" : "wsn-trigger--bar", icon && "wsn-trigger--icon", className)}
       >
-        <PlatformLogo id={current} size={rail ? 42 : 32} />
-        {!icon && (
+        <PlatformLogo id={dock ? "worldstreet" : current} size={dock ? 46 : rail ? 42 : 32} />
+        {!icon && !dock && (
           <span className="wsn-trigger-text">
             <span className="wsn-trigger-name" translate="no">
               {label}
@@ -310,9 +322,9 @@ export function PlatformSwitcher({
             {rail && <span className="wsn-trigger-sub">{TITLE}</span>}
           </span>
         )}
-        {!icon && <Glyph name={rail ? "chevrons-up-down" : "chevron-down"} className={cx("wsn-trigger-chev", !rail && "wsn-turn")} />}
+        {!icon && !dock && <Glyph name={rail ? "chevrons-up-down" : "chevron-down"} className={cx("wsn-trigger-chev", !rail && "wsn-turn")} />}
       </button>
-      <SwitcherPopup current={current} name={label} homeHref={homeHref} anchor={btn} align="start" popRef={pop} onOpenChange={setOpen} />
+      <SwitcherPopup current={current} name={label} homeHref={homeHref} anchor={btn} align="start" popRef={pop} onOpenChange={setOpen} sheet={dock} />
     </>
   )
 }
