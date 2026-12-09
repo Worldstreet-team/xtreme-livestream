@@ -6,7 +6,8 @@ import { APP_ORIGIN } from "@/lib/auth-urls";
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const h = await headers();
   const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0].trim().toLowerCase();
-  if (host !== new URL(APP_ORIGIN).host) return { rules: { userAgent: "*", disallow: "/" } };
+  // The "staging" guard holds even if a staging build rewrites APP_ORIGIN to its own host.
+  if (host !== new URL(APP_ORIGIN).host || host.includes("staging")) return { rules: { userAgent: "*", disallow: "/" } };
   return {
     // The public pages: the landing, Explore, Browse, the feed, channels and streams. The rest needs an account.
     rules: {
