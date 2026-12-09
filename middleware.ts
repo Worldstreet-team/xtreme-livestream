@@ -254,7 +254,8 @@ export const config = {
     // Skip Next.js internals and all static files, unless found in search
     // params. Media is listed too: a clip under public/ (the dev preview
     // loops) is a file, not a page, and must never be auth-gated.
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|mp4|webm|m4v|mov|mp3|m4a|ogg|wav)).*)",
+    // robots.txt and sitemap.xml are fetched with no session and were handshaken into HTML.
+    "/((?!_next|(?:opengraph|twitter)-image$|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|txt|xml|csv|docx?|xlsx?|zip|webmanifest|mp4|webm|m4v|mov|mp3|m4a|ogg|wav)).*)",
     // Always run for API routes
     "/(api|trpc)(.*)",
   ],

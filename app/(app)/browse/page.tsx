@@ -169,6 +169,7 @@ function Browse() {
           <CategoryHeader category={category} summary={summary} onClear={() => setParams({ category: null, tag: null })} />
         ) : (
           <>
+            <h1 className="sr-only">Browse categories</h1>
             {/* Phones: search lives here — Vivid has its seat in the top bar.
                 The pill opens the bar's own search row, typeahead and all. */}
             <button

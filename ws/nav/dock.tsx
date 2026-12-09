@@ -4,7 +4,7 @@
  * The WorldStreet phone dock: THE bottom taskbar for every dashboard (Owen, 8 Dec 2026), Crypto's arrangement. A
  * floating glass capsule: the app's own destinations either side (two and two reads best), and in the middle the
  * round WorldStreet button, which opens the platform switcher as a sheet rising out of the dock.
- * Phones only: hidden from 768px up (`upTo="lg"` = from 1024px up). Put `wsn-dock-space` (or your own bottom
+ * Phones only: hidden from 768px up (`upTo="lg"` = from 1024px up). Put `wsn-dock-space` (`wsn-dock-space--lg` with `upTo="lg"`; or your own bottom
  * padding) on the page's scroller so the last row clears the dock. Standalone like the rest of the kit.
  */
 import * as React from "react"

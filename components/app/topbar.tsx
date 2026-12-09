@@ -272,7 +272,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
         </div>
       </form>
 
-      {/* Right: Vivid, the bell, the one primary action, you. */}
+      {/* Right: Vivid, the bell, the dots, you. Signed out on a phone the 44px Sign in button is the one thing a visitor needs; the rest of the account is in the menu mark on the left. */}
       <div className="flex shrink-0 items-center gap-2 md:col-start-3 md:justify-self-end md:gap-2.5">
         {/* Your points (earned by watching, games and drops) — opens Rewards. */}
         {user && (
@@ -288,8 +288,8 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
             <NotificationsBell collapsed />
           </div>
         )}
-        {/* 36px on phones, like the other round buttons in this bar. */}
-        <PlatformDots current="xtream" className="text-foreground max-md:size-9" />
+        {/* 36px on phones like the other round buttons, with a 44px tap area (the pseudo-element). */}
+        <PlatformDots current="xtream" className="text-foreground max-md:relative max-md:size-9 max-md:after:absolute max-md:after:-inset-1 max-md:after:content-['']" />
         {user ? (
           <Tip label="Your channel" side="bottom">
             <Link href={`/c/${user.username}`} data-vivid-own-channel aria-label={`Your channel, ${user.displayName || user.username}`} className="hidden shrink-0 md:block">
@@ -297,13 +297,13 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
             </Link>
           </Tip>
         ) : isLoading ? (
-          <div className="hidden size-[34px] animate-pulse rounded-full bg-tint/10 md:block" />
+          <div className="size-11 animate-pulse rounded-full bg-tint/10 md:size-[34px]" />
         ) : (
           <Tip label="Sign in" side="bottom">
             <a
               href={SIGN_IN_URL}
               aria-label="Sign in"
-              className="press hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-control px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-control-hover md:flex md:size-10 md:px-0 xl:w-auto xl:px-4"
+              className="press flex size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-control text-sm font-semibold text-foreground transition-colors hover:bg-control-hover md:size-10 xl:h-9 xl:w-auto xl:px-4"
             >
               <SignIn size={15} />
               <span className="hidden xl:inline">Sign in</span>

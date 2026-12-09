@@ -557,6 +557,7 @@
   .wsn-trigger--dock[data-open] .wsn-logo { rotate: -10deg; scale: 0.9; }
   /* Bottom room for a page's scroller, while the dock shows. */
   @media (max-width: 767.98px) { .wsn-dock-space { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); } }
+  @media (max-width: 1023.98px) { .wsn-dock-space--lg { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); } }
   .wsn-sheet-handle {
     display: block;
     flex-shrink: 0;
