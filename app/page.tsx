@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Navbar } from "@/components/landing/navbar";
 import { Hero } from "@/components/landing/hero";
 import { Manifesto } from "@/components/landing/manifesto";
@@ -16,6 +17,8 @@ import "@/components/landing/motion.css";
 import "@/components/landing/scroll-stage.css";
 import { ScrollStage } from "@/components/landing/scroll-stage";
 import { PageTransition } from "@/components/landing/page-transition";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /**
  * The landing page: the platform told as a story, in the order a creator

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Recorder } from "@/components/app/recorder";
 
 /** Egress's own page: never indexed, never linked. */
-export const metadata: Metadata = { title: "Recording · Xtream", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Recording", robots: { index: false, follow: false } };
 
 /**
  * What LiveKit egress records for a broadcast's replay (services/api

@@ -259,7 +259,7 @@ export function FilterTile({
           onClick={() => onMaster(!on, show)}
           className={cn("relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-40", on ? "bg-ember" : "bg-tint/15")}
         >
-          <span className={cn("absolute top-0.5 size-5 rounded-full bg-white transition-all", on ? "left-[calc(100%-1.375rem)]" : "left-0.5")} />
+          <span className={cn("absolute top-0.5 left-0.5 size-5 rounded-full bg-white transition-transform duration-200", on && "translate-x-5")} />
         </button>
       </div>
       <ul className="mt-4 divide-y divide-tint/[0.06]">

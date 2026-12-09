@@ -1,7 +1,8 @@
 "use client";
 
 import { SIGN_IN_URL } from "@/lib/auth-urls";
-import { PlatformSwitcher } from "@/ws/nav/platform-switcher";
+import { PlatformDots } from "@/components/platform-dots";
+import { BrandLockup } from "@/components/ui/brand-mark";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SideMenu } from "./side-menu";
@@ -50,8 +51,9 @@ export function Navbar() {
     >
       <div className="mx-auto flex h-[72px] max-w-[90rem] items-center justify-between gap-6 px-5 sm:px-8 lg:px-20">
         <div className="flex items-center gap-12">
-          {/* The logo is the WorldStreet switcher (its panel's "You're on Xstream" row goes home). */}
-          <PlatformSwitcher current="xtream" variant="bar" className="-ml-2.5" />
+          <Link href="/" aria-label="Xstream home" className="shrink-0">
+            <BrandLockup size={26} wordSize={20} />
+          </Link>
           <div className="hidden items-center gap-7 lg:flex">
             {navLinks.map((link) => (
               <Link
@@ -65,32 +67,36 @@ export function Navbar() {
           </div>
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
-          <VividLauncher variant="pill" />
-          {!isLoading && !isAuthenticated && (
-            <a
-              href={SIGN_IN_URL}
-              className="press flex h-11 items-center rounded-full px-4 text-[14px] font-semibold text-foreground hover:bg-white/[0.06]"
-            >
-              Sign in
-            </a>
-          )}
-          {isAuthenticated && user && (
-            <Link
-              href="/dashboard"
-              aria-label="Your channel"
-              className="press flex h-11 items-center gap-2 rounded-full bg-control py-1 pr-4 pl-1 hover:bg-control-hover"
-            >
-              <UserAvatar src={user.avatar} name={user.displayName || user.username} size={32} />
-              <span className="max-w-[10rem] truncate text-[14px] font-semibold">{user.displayName || user.username}</span>
-            </Link>
-          )}
-          {isLoading && <div className="size-9 animate-pulse rounded-full bg-white/10" />}
-          <GoLiveLink className="w-auto px-5" />
-        </div>
+        {/* The nine dots open the WorldStreet platform switcher, on phones too. */}
+        <div className="flex items-center gap-2">
+          <PlatformDots current="xtream" />
+          <div className="hidden items-center gap-2 md:flex">
+            <VividLauncher variant="pill" />
+            {!isLoading && !isAuthenticated && (
+              <a
+                href={SIGN_IN_URL}
+                className="press flex h-11 items-center rounded-full px-4 text-[14px] font-semibold text-foreground hover:bg-white/[0.06]"
+              >
+                Sign in
+              </a>
+            )}
+            {isAuthenticated && user && (
+              <Link
+                href="/dashboard"
+                aria-label="Your channel"
+                className="press flex h-11 items-center gap-2 rounded-full bg-control py-1 pr-4 pl-1 hover:bg-control-hover"
+              >
+                <UserAvatar src={user.avatar} name={user.displayName || user.username} size={32} />
+                <span className="max-w-[10rem] truncate text-[14px] font-semibold">{user.displayName || user.username}</span>
+              </Link>
+            )}
+            {isLoading && <div className="size-9 animate-pulse rounded-full bg-white/10" />}
+            <GoLiveLink className="w-auto px-5" />
+          </div>
 
-        {/* Phones: the hamburger opens the frosted menu (side-menu.tsx). */}
-        <SideMenu />
+          {/* Phones: the hamburger opens the frosted menu (side-menu.tsx). */}
+          <SideMenu />
+        </div>
       </div>
     </nav>
   );

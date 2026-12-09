@@ -2,6 +2,7 @@
 
 import { SIGN_IN_URL } from "@/lib/auth-urls";
 import { PlatformSwitcher } from "@/ws/nav/platform-switcher";
+import { PlatformDots } from "@/components/platform-dots";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -287,6 +288,8 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
             <NotificationsBell collapsed />
           </div>
         )}
+        {/* 36px on phones, like the other round buttons in this bar. */}
+        <PlatformDots current="xtream" className="text-foreground max-md:size-9" />
         {user ? (
           <Tip label="Your channel" side="bottom">
             <Link href={`/c/${user.username}`} data-vivid-own-channel aria-label={`Your channel, ${user.displayName || user.username}`} className="hidden shrink-0 md:block">

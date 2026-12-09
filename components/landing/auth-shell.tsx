@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandLockup } from "@/components/ui/brand-mark";
+import { PlatformDots } from "@/components/platform-dots";
 
 /**
  * The frame around Clerk's sign-in and sign-up cards on the standalone
@@ -12,9 +13,12 @@ export function AuthShell({ eyebrow, title, lede, children }: { eyebrow: string;
   return (
     <main className="grid min-h-dvh grid-cols-1 bg-background lg:grid-cols-[minmax(0,1fr)_minmax(440px,560px)]">
       <section className="relative flex flex-col justify-between gap-10 px-6 pt-8 pb-6 md:px-12 lg:py-12">
-        <Link href="/explore" aria-label="Xtream home" className="w-fit">
-          <BrandLockup size={30} wordSize={22} />
-        </Link>
+        <div className="flex items-center justify-between gap-4">
+          <Link href="/explore" aria-label="Xtream home" className="w-fit">
+            <BrandLockup size={30} wordSize={22} />
+          </Link>
+          <PlatformDots current="xtream" className="text-foreground" />
+        </div>
         <div className="hidden max-w-[34rem] lg:block">
           <p className="caps font-mono text-[10.5px] text-muted-foreground">{eyebrow}</p>
           <h1 className="mt-3 font-wide text-[clamp(2.5rem,4.6vw,4rem)] leading-[0.96] font-bold tracking-[-0.045em] text-balance">{title}</h1>

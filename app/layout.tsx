@@ -10,17 +10,17 @@ import "./globals.css";
 // for the UI, Manrope for headings, display and money figures, Geist Mono for code. They replaced DM Sans, Archivo
 // and Poppins on 8 Dec 2026; app/globals.css points the old font variables at them.
 
+const DESCRIPTION = "Go live, get backed in battles and get tipped in crypto. Watch the rooms that are live right now on Xstream, part of WorldStreet.";
+
+// metadataBase is the production host, so shared links and the OG image never point at staging or localhost.
+// No canonical here: every page would inherit it. Each public page sets its own.
 export const metadata: Metadata = {
-  title: "Xtream Worldstreet — Crypto Livestreaming Platform",
-  description: "Stream live, trade insights, and connect with the crypto community. Go live or explore streams on Xtream Worldstreet.",
-  // A shared link carries the mark; without this a preview is a blank card.
-  openGraph: {
-    title: "Xtream Worldstreet",
-    description: "Go live, flex your alpha, and get tipped in crypto.",
-    siteName: "Xtream",
-    type: "website",
-  },
-  twitter: { card: "summary_large_image", title: "Xtream Worldstreet" },
+  metadataBase: new URL(APP_ORIGIN),
+  title: { default: "Xstream: crypto livestreaming on WorldStreet", template: "%s · Xstream" },
+  description: DESCRIPTION,
+  applicationName: "Xstream",
+  openGraph: { siteName: "Xstream", type: "website", title: "Xstream: crypto livestreaming on WorldStreet", description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: "Xstream: crypto livestreaming on WorldStreet", description: DESCRIPTION },
 };
 
 /** Clerk's own sign-in card, wearing Xtream's mark and ground. */

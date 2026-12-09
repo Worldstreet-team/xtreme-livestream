@@ -1714,7 +1714,7 @@ function OnScreenSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean)
         aria-label="Show chat on screen"
         className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", on ? "bg-ember" : "bg-white/15")}
       >
-        <span className={cn("absolute top-0.5 size-4 rounded-full bg-white transition-all", on ? "left-[calc(100%-1.125rem)]" : "left-0.5")} />
+        <span className={cn("absolute top-0.5 left-0.5 size-4 rounded-full bg-white transition-transform duration-200", on && "translate-x-4")} />
       </button>
     </div>
   );

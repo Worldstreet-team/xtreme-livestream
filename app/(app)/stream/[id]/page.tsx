@@ -3579,7 +3579,7 @@ export default function StreamPage({
             {/* Volume controls */}
             <div
               className={cn(
-                "obj absolute bottom-4 left-4 z-20 flex h-10 items-center gap-1.5 rounded-full pr-4 pl-1 transition-all duration-300",
+                "obj absolute bottom-4 left-4 z-20 flex h-10 items-center gap-1.5 rounded-full pr-4 pl-1 transition-opacity duration-300",
                 !controlsVisible && stream.isLive && "pointer-events-none opacity-0"
               )}
             >
@@ -3607,7 +3607,7 @@ export default function StreamPage({
             {/* Player buttons: picture and data, PiP, theater, fullscreen */}
             <div
               className={cn(
-                "absolute right-4 bottom-4 flex items-center gap-2 transition-all duration-300",
+                "absolute right-4 bottom-4 flex items-center gap-2 transition-opacity duration-300",
                 !controlsVisible && stream.isLive && !showPicture && "pointer-events-none opacity-0"
               )}
             >
