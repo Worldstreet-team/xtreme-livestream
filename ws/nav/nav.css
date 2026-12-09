@@ -208,6 +208,11 @@
     border: 0;
     border-radius: 26px;
     overflow: visible;
+    /* Thicker glass than the rail and dock: the panel opens over photos and page text, and at 58% a dark photo
+       behind it dulled the muted tile names (Academy's hero, 9 Dec 2026). */
+    --ws-glass-alpha: 80%;
+    --wsn-fb-alpha: 80%;
+    --ws-glass-blur: 40px;
   }
   .wsn-pop:popover-open {
     display: flex;

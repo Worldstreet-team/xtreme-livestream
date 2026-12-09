@@ -46,6 +46,7 @@ export const WS_PLATFORMS: readonly WsPlatform[] = [
   { id: 'social', name: 'WorldSpace', href: 'https://social.worldstreetgold.com', group: 'social', icon: 'chat', color: '#2563EB' },
   { id: 'xtream', name: 'Xstream', href: 'https://xtream.worldstreetgold.com', group: 'media', icon: 'live', color: '#C026D3' },
   { id: 'arcade', name: 'Arcade', href: 'https://arcade.worldstreetgold.com', group: 'media', icon: 'gamepad', color: '#EA580C' },
+  { id: 'sports', name: 'WorldSports', href: 'https://sports.worldstreetgold.com', group: 'media', color: '#EAB308' },
   { id: 'tap', name: 'Fastest Tapper', href: 'https://tap.worldstreetgold.com', group: 'media', icon: 'bolt', color: '#65A30D' },
   { id: 'shop', name: 'WorldStore', href: 'https://shop.worldstreetgold.com', group: 'services', icon: 'shopping-bag', color: '#FFD332' },
   { id: 'movie', name: 'AI Movie', href: 'https://movie.worldstreetgold.com', group: 'media', icon: 'clapperboard', color: '#DB2777' },
