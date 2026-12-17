@@ -6,9 +6,11 @@ import {
   WebhookReceiver,
   type TrackSource,
 } from "livekit-server-sdk";
+import mongoose from "mongoose";
 import { config } from "./config.js";
 import { publishFeed } from "./control-feed.js";
-import type { IUser } from "./models.js";
+import { ApiError } from "./errors.js";
+import { Stream, User, type IUser } from "./models.js";
 
 const livekitHost = config.LIVEKIT_URL.replace(/^wss:/, "https:").replace(
   /^ws:/,
@@ -56,11 +58,117 @@ const encoderIdentity = (userId: string) => `obs-${userId}`;
 export type IngressProtocol = "rtmp" | "whip";
 const ingressField = (protocol: IngressProtocol) => (protocol === "whip" ? "whipIngress" : "obsIngress");
 
+/** LiveKit's answer when a key it was asked about no longer exists. */
+function isIngressGone(err: unknown): boolean {
+  const e = err as { status?: number; code?: string } | null;
+  return e?.status === 404 || e?.code === "not_found";
+}
+
+/**
+ * LiveKit's answer when the project holds as many ingresses as its plan
+ * allows ("total ingress object limit exceeded", 429 resource_exhausted).
+ */
+function isIngressLimit(err: unknown): boolean {
+  const e = err as { status?: number; code?: string; message?: string } | null;
+  return (
+    e?.status === 429 ||
+    e?.code === "resource_exhausted" ||
+    /ingress object limit/i.test(e?.message ?? "")
+  );
+}
+
+/** How many idle keys one reclaim frees, so the next few new streamers don't each pay for a sweep. */
+const RECLAIM_BATCH = 5;
+/** Keys younger than this are never reclaimed. */
+const FRESH_KEY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Frees room under the project's ingress cap (December 2026: 104 keys for 88
+ * accounts, only 25 of which had ever received a feed, and every new
+ * streamer refused). Keys are per account and permanent, so the cap fills
+ * with keys minted for people who looked at the OBS option once and never
+ * streamed. This deletes the idlest Xstream keys: never fed first, then the
+ * longest since their last feed. Never the caller's own, never one that is
+ * receiving, never one pointed at a stream that is live (an encoder that
+ * dropped may be about to reconnect). The owner's record is cleared, so
+ * their next visit mints a fresh key. Returns how many were freed.
+ */
+async function reclaimIdleIngresses(exceptUserId: string): Promise<number> {
+  const all = await ingressClient.listIngress({});
+  const candidates = all
+    .filter((i) => i.name?.startsWith("obs-") && i.name !== encoderIdentity(exceptUserId))
+    .filter((i) => {
+      const status = i.state?.status ?? 0;
+      return status === 0 || status === 3 || status === 4; // inactive, error, complete
+    })
+    .map((i) => ({
+      ingress: i,
+      userId: i.name.slice("obs-".length),
+      lastFed: Number(i.state?.endedAt ?? 0) || Number(i.state?.startedAt ?? 0),
+    }))
+    .filter((c) => mongoose.isValidObjectId(c.userId))
+    .sort((a, b) => a.lastFed - b.lastFed);
+
+  let freed = 0;
+  for (const c of candidates) {
+    if (freed >= RECLAIM_BATCH) break;
+    // A key minted in the last day may be in someone's OBS setup right now.
+    const owner = await User.findById(c.userId, { obsIngress: 1, whipIngress: 1 }).lean();
+    const record = [owner?.obsIngress, owner?.whipIngress].find((r) => r?.ingressId === c.ingress.ingressId);
+    if (record && Date.now() - new Date(record.createdAt).getTime() < FRESH_KEY_MS) continue;
+    const room = c.ingress.roomName ?? "";
+    if (room && !room.startsWith("standby-") && (await Stream.exists({ livekitRoomName: room, isLive: true }))) {
+      continue;
+    }
+    try {
+      await ingressClient.deleteIngress(c.ingress.ingressId);
+    } catch (err) {
+      if (!isIngressGone(err)) continue;
+    }
+    // Only the record that still names this key, so a key minted meanwhile survives.
+    await User.updateOne({ _id: c.userId, "obsIngress.ingressId": c.ingress.ingressId }, { $unset: { obsIngress: 1 } });
+    await User.updateOne({ _id: c.userId, "whipIngress.ingressId": c.ingress.ingressId }, { $unset: { whipIngress: 1 } });
+    freed += 1;
+  }
+  return freed;
+}
+
+/**
+ * Mints a key; when the project is at its cap, frees the idlest keys and
+ * tries once more. Still full: a clear 503 instead of LiveKit's raw error.
+ */
 async function mintIngress(
   userId: string,
   displayName: string,
   roomName: string,
   protocol: IngressProtocol = "rtmp",
+): Promise<UserIngress> {
+  try {
+    return await createIngressFor(userId, displayName, roomName, protocol);
+  } catch (err) {
+    if (!isIngressLimit(err)) throw err;
+    const freed = await reclaimIdleIngresses(userId);
+    console.warn(`[ingress] project at its ingress cap; freed ${freed} idle key(s)`);
+    if (freed > 0) {
+      try {
+        return await createIngressFor(userId, displayName, roomName, protocol);
+      } catch (retryErr) {
+        if (!isIngressLimit(retryErr)) throw retryErr;
+      }
+    }
+    throw new ApiError(
+      503,
+      "Encoder keys are all taken right now. Try again in a few minutes, or go live from the browser.",
+      "INGRESS_LIMIT",
+    );
+  }
+}
+
+async function createIngressFor(
+  userId: string,
+  displayName: string,
+  roomName: string,
+  protocol: IngressProtocol,
 ): Promise<UserIngress> {
   // WHIP goes straight through, untranscoded — LiveKit's default for WHIP,
   // made explicit: it's free, and the qualities viewers get are the ones the
@@ -103,8 +211,12 @@ export async function ensureUserIngress(
         participantName: user.displayName,
       });
       return current;
-    } catch {
-      // Gone on LiveKit's side (server reset, manual delete): mint again.
+    } catch (err) {
+      // Only a key LiveKit no longer has is replaced (server reset, manual
+      // delete, or reclaimed as idle). Any other failure is passed on:
+      // minting over it changed the streamer's key behind their back and
+      // left the old one counting against the project's cap.
+      if (!isIngressGone(err)) throw err;
     }
   }
   const fresh = await mintIngress(userId, user.displayName, target, protocol);
