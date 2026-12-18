@@ -256,7 +256,10 @@ interface StreamData {
 /**
  * The chat over the video on the desktop player (the owner, 2026-09-28: "the
  * chats … overlay the live"). On unless this viewer turned it off; the
- * choice is remembered in this browser.
+ * choice is remembered in this browser. It floats over the video only while
+ * the chat column is out of sight (theater, or fullscreen with its rail
+ * closed): with the column on screen the room's chat is there alone, as on
+ * TikTok, never twice.
  */
 const CHAT_ON_VIDEO_KEY = "xtream:watch:chat-on-video";
 const chatOnVideoListeners = new Set<() => void>();
@@ -602,6 +605,8 @@ export default function StreamPage({
   // fullscreened element, since nothing outside it is visible — not a
   // floating overlay. On by default; the viewer can fold it away.
   const [fsChat, setFsChat] = useState(true);
+  /** The chat floats over the video only while the chat column is out of sight (see CHAT_ON_VIDEO_KEY). */
+  const chatOverVideo = chatOnVideo && (isFullscreen ? !fsChat : theaterMode);
   // The battle this stream is in (or just finished). Server-fed: room
   // events carry every change, a slow poll covers a dropped frame.
   const [battle, setBattle] = useState<BattleView | null>(null);
@@ -3509,7 +3514,7 @@ export default function StreamPage({
 
             {/* Gift spectacle layer */}
             {/* Banners ride above the chat lane on the lower left, as on TikTok, not under it. */}
-            <GiftOverlay onReady={handleGiftOverlayReady} laneBottom={chatOnVideo ? "50%" : "88px"} films={pictureMode === "auto"} />
+            <GiftOverlay onReady={handleGiftOverlayReady} laneBottom={chatOverVideo ? "50%" : "88px"} films={pictureMode === "auto"} />
 
             {/* The battle scoreboard, while a battle is on or just ended. */}
             {battle && (isBattleActive(battle) || battle.status === "ended") && (
@@ -3590,7 +3595,7 @@ export default function StreamPage({
 
             {/* The chat over the video: the room's latest lines, lower left and
                 clear of the controls. Whichever chat is open draws into it. */}
-            {stream.isLive && chatOnVideo && (
+            {stream.isLive && chatOverVideo && (
               <div
                 ref={setVideoLane}
                 className="pointer-events-none absolute bottom-[4.5rem] left-4 z-20 h-[min(42%,20rem)] w-[min(22rem,42%)]"
@@ -3732,7 +3737,8 @@ export default function StreamPage({
                   <PictureInPicture size={18} />
                 </button>
               </Tip>
-              {stream.isLive && (
+              {/* Only while the chat column is out of sight: beside it, the column is the chat. */}
+              {stream.isLive && (theaterMode || (isFullscreen && !fsChat)) && (
                 <Tip label={chatOnVideo ? "Take chat off the video" : "Show chat on the video"}>
                   <button
                     onClick={() => setChatOnVideo(!chatOnVideo)}
