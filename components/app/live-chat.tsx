@@ -1378,7 +1378,8 @@ export function LiveChat({
       <ShoutRail shouts={shouts} skin={skin} />
 
       {/* The lines, and the pill that brings a reader back down. Compact, they're on screen instead. */}
-      <div className={cn("relative", overlay ? "" : "min-h-0 flex-1", compact && "hidden")}>
+      {/* On the picture the lines shrink to the room they're given (a battle's scoreboard takes some), never over it. */}
+      <div className={cn("relative", overlay ? "flex min-h-0 flex-col justify-end" : "min-h-0 flex-1", compact && "hidden")}>
         <div
           ref={scrollRef}
           onScroll={onScroll}
@@ -1386,7 +1387,7 @@ export function LiveChat({
             "overflow-y-auto overscroll-contain",
             overlay
               ? // Newest at the bottom; older lines dissolve into the picture.
-                "pointer-events-auto max-h-[34dvh] pb-1 scrollbar-none [mask-image:linear-gradient(to_top,black_78%,transparent)]"
+                "pointer-events-auto max-h-[34dvh] min-h-0 pb-1 scrollbar-none [mask-image:linear-gradient(to_top,black_78%,transparent)]"
               : "h-full px-2 py-1 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10"
           )}
         >

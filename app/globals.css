@@ -137,6 +137,8 @@
   --color-tone-green-hover: var(--tone-green-hover);
   --color-tone-green-ink: var(--tone-green-ink);
   --color-tone-sky: var(--tone-sky);
+  /* A battle's other side: TikTok's blue against the brand's red, so the two halves never read as one. */
+  --color-rival: var(--color-blue-500);
   --color-tone-sky-hover: var(--tone-sky-hover);
   --color-tone-sky-ink: var(--tone-sky-ink);
   --shadow-popover: var(--elevation-popover);

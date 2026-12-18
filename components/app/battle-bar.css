@@ -1,0 +1,80 @@
+/* A battle's moments: the VS as it starts, a side's score jumping, WIN and LOSE as it ends. Transform and opacity only. */
+.bb-bump {
+  animation: bb-bump 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes bb-bump {
+  0% {
+    transform: translateY(4px) scale(0.7);
+    opacity: 0;
+  }
+  18% {
+    transform: translateY(-6px) scale(1.12);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-22px) scale(1);
+    opacity: 0;
+  }
+}
+.bb-vs {
+  animation: bb-vs 3200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes bb-vs {
+  0% {
+    transform: scale(2.6) rotate(-10deg);
+    opacity: 0;
+  }
+  12% {
+    transform: scale(0.92) rotate(-4deg);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1.05) rotate(-6deg);
+  }
+  80% {
+    transform: scale(1) rotate(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.8) rotate(-6deg);
+    opacity: 0;
+  }
+}
+.bb-flash {
+  animation: bb-flash 700ms ease-out forwards;
+}
+@keyframes bb-flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.bb-stamp {
+  animation: bb-stamp 650ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes bb-stamp {
+  from {
+    transform: scale(2.4) rotate(-14deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(-8deg);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-bump,
+  .bb-vs,
+  .bb-flash,
+  .bb-stamp {
+    animation-duration: 1ms;
+  }
+  .bb-vs {
+    display: none;
+  }
+}

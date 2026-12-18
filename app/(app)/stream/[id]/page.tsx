@@ -39,7 +39,7 @@ import { Tip } from "@/components/ui/tip";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/feedback";
 import { signInHref } from "@/lib/auth-urls";
-import { BattleBar } from "@/components/app/battle-bar";
+import { BattleBar, BattleStage } from "@/components/app/battle-bar";
 import { BattleResultSheet } from "@/components/app/battle-result-card";
 import { GiftEffects, type GiftEffectsHandle } from "@/components/app/gift-effects";
 import { GiftBar } from "@/components/app/gift-bar";
@@ -634,7 +634,11 @@ export default function StreamPage({
   // A 2v2's other pair: their host and partner over one connection to their
   // room, a tile each. (A 1v1's other side is one LivePreview.)
   const pairOpponent =
-    battle && isBattleActive(battle) && battle.mode === "2v2" ? (sideOf(battle, id) === "host" ? battle.challenger : battle.host) : null;
+    battle && (isBattleActive(battle) || battle.status === "ended") && battle.mode === "2v2"
+      ? sideOf(battle, id) === "host"
+        ? battle.challenger
+        : battle.host
+      : null;
   const pairTracks = useRoomPreview(pairOpponent?.streamId ?? null, !radio);
   // The host's guest faders: every guest plays at the level the scene carries.
   const sceneGains = stream?.scene?.gains;
@@ -1449,7 +1453,7 @@ export default function StreamPage({
           : "Couldn't connect to this stream. It may have ended."
       );
     }
-  }, [stream?.isLive, id, connected, fetchStream, setBackstage, takeAnchors, preview.on, preview.query]);
+  }, [stream?.isLive, id, connected, fetchStream, setBackstage, takeAnchors, anchorFeed, preview.on, preview.query]);
 
   // Back online after a failed rejoin: go back in without waiting for a tap.
   useEffect(() => {
@@ -2569,8 +2573,9 @@ export default function StreamPage({
 
   // A battle's other side, while it's on: a muted picture of their room on
   // our stage — the same tile on a phone and on the desktop player.
+  // The other side stays in the picture while the result shows (WIN and LOSE are stamped on the two halves).
   const opponent =
-    battle && isBattleActive(battle) ? (sideOf(battle, id) === "host" ? battle.challenger : battle.host) : null;
+    battle && (isBattleActive(battle) || battle.status === "ended") ? (sideOf(battle, id) === "host" ? battle.challenger : battle.host) : null;
   /** The other side's picture, named on it: "Ada · muted". */
   const previewCell = (key: string, name: string, picture: ReactNode): SceneCell => ({
     key,
@@ -2717,7 +2722,7 @@ export default function StreamPage({
             }
             pipClassName="top-[132px] right-3"
             guests={others}
-            goal={goal}
+            goal={opponent ? null : goal}
             heat={heat}
             brand={brand}
             hideRestricted={restrictedRegion !== false}
@@ -2795,6 +2800,13 @@ export default function StreamPage({
 
         {/* The battle's scoreboard: under the band while the sides are up,
             under the header while the result stays on after the clock. */}
+        {battle && (isBattleActive(battle) || battle.status === "ended") && (
+          <BattleStage
+            battle={battle}
+            streamId={id}
+            style={band ? { top: "var(--band-top)", height: "var(--band-h)" } : undefined}
+          />
+        )}
         {battle && (isBattleActive(battle) || battle.status === "ended") && (
           <BattleBar
             battle={battle}
@@ -3472,7 +3484,7 @@ export default function StreamPage({
                   // A 2v2's four tiles start under the scoreboard's strip,
                   // so the top two keep their faces.
                   stage={pairOpponent ? { top: "92px", height: "calc(100% - 92px)" } : undefined}
-                  goal={goal}
+                  goal={opponent ? null : goal}
                   heat={heat}
                   brand={brand}
                   hideRestricted={restrictedRegion !== false}
@@ -3497,7 +3509,11 @@ export default function StreamPage({
 
             {/* The battle scoreboard, while a battle is on or just ended. */}
             {battle && (isBattleActive(battle) || battle.status === "ended") && (
-              <BattleBar battle={battle} streamId={id} onShare={setShareBattle} />
+              <>
+                <BattleStage battle={battle} streamId={id} />
+                {/* Under the host's row, as TikTok hangs it, not over the name and Ally. */}
+                <BattleBar battle={battle} streamId={id} onShare={setShareBattle} className="md:top-[72px]" />
+              </>
             )}
             {shareBattle && <BattleResultSheet battle={shareBattle} streamId={id} onClose={() => setShareBattle(null)} />}
 
