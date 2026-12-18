@@ -165,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             parent exactly its own height, so the bar scrolled away. */}
         <div data-app-chrome className={cn("sticky top-0 z-30", phoneChromeless && "hidden md:block")}>
           <TopBar onMenu={() => setMobileOpen(true)} />
-          {/* Desktop: the rails and the bar are one card-coloured frame with no
+          {/* Desktop: the rails and the bar are one navigation-coloured frame with no
               borders, and the page sits inside it with curved corners where it
               meets them (owner, 2026-09-28). The corners ride with the bar, so
               the page's content is cut by the curve as it scrolls under. */}
@@ -204,7 +204,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * One of the page's two top corners on desktop: a card-coloured square with
+ * One of the page's two top corners on desktop: a navigation-coloured square with
  * a quarter circle cut out, sitting just under the bar against a rail. The
  * right one only exists where the right rail does (2xl, browsing pages).
  */
@@ -217,7 +217,7 @@ function FrameCorner({ side }: { side: "left" | "right" }) {
       style={{
         width: r,
         height: r,
-        background: `radial-gradient(circle at ${side === "left" ? "100%" : "0"} 100%, transparent ${r - 0.5}px, var(--surface) ${r}px)`,
+        background: `radial-gradient(circle at ${side === "left" ? "100%" : "0"} 100%, transparent ${r - 0.5}px, var(--sidebar) ${r}px)`,
       }}
     />
   );
@@ -377,7 +377,7 @@ export function Sidebar({
       <aside
         data-app-chrome
         style={{ width: narrow ? RAIL_COLLAPSED : RAIL_OPEN }}
-        className="fixed inset-y-0 left-0 z-50 hidden flex-col bg-surface transition-[width] duration-300 md:flex"
+        className="fixed inset-y-0 left-0 z-50 hidden flex-col bg-sidebar transition-[width] duration-300 md:flex"
       >
         {/* Brand, with the collapse control beside it — up top, where the
             rail's own controls belong (owner, 2026-09-23). */}

@@ -31,7 +31,7 @@ Feature code imports from `@/components/xtream` and uses **roles, never hex**. A
 
 Chili and Ember are the two brand colours, used as **solid** fills everywhere; the Heat gradient is only for its three homes. Don't put them on one control — with one exception: a battle's two sides are Chili (host) and Ember (challenger), split by the white seam. No other gradients: no violet, sky or amber washes, and no coloured radial glows behind cards.
 
-**Neutrals are warm**: `bg-ground` #0B0708 (the page), `bg-surface`/`bg-card` #141011, `bg-surface-raised`/`bg-popover` #1C1617, `bg-control` #261E1F (quiet buttons, chips, icon buttons), `hover:bg-control-hover` #30272A, and `border-hairline`. Supporting text is `text-muted-foreground` #A89F9A (7:1 on a card). The old cool greys (#26262D, `oklch(… 285)`) are gone. Don't reintroduce them.
+**Neutrals are a cool charcoal** (the Figma's dark surfaces, Dec 2026): `bg-ground` #111113 (the page), `bg-sidebar` #18191C (navigation), `bg-surface`/`bg-card` #1F2024, `bg-surface-raised`/`bg-popover` #26272C, `bg-control` #2E2F35 (quiet buttons, chips, icon buttons), `hover:bg-control-hover` #3B3D45, and `border-hairline` #25262A. Supporting text is `text-muted-foreground` #A2A4AE. The values live once, as `--night-*` in `app/globals.css`; the page and `data-theme="dark"` islands both read them. The warm blacks (#0B0708, #141011) are gone from the tokens. Don't reintroduce them.
 
 Semantic: success #95D477, warning #FFC16E, info #A3BAFF, danger #FF939D. Every status has a word, not just a colour. Ended and offline are neutral, because a stream finishing isn't a failure.
 

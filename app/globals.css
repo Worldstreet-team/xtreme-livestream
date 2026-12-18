@@ -164,10 +164,28 @@
    subtree keeps a player or a sheet over video dark on a light page. A
    custom property resolves its var()s where it's declared, so the derived
    tokens are restated on every themed element ([data-theme] below). */
+
+/* Xstream's night: the Figma's "Xtreme · Dark surfaces" (Dec 2026). A cool charcoal, the only place these values
+   are written. The page reads them through the DS's names (see the html.dark block below) and dark islands read
+   them directly, so a sheet over video is the same charcoal as a card on the page. Scarlet stays the brand. */
+:root {
+  --night-canvas: #111113;
+  --night-subtle: #18191c;
+  --night-surface: #1f2024;
+  --night-raised: #26272c;
+  --night-hover: #2e2f35;
+  --night-strong: #3b3d45;
+  --night-line: #25262a;
+  --night-line-strong: #33343a;
+  --night-ink: #fafafc;
+  --night-ink-2: #c7c9d0;
+  --night-ink-muted: #a2a4ae;
+}
+
 :root,
 [data-theme="dark"] {
-  --ink: #f6f1ee;
-  --ink-muted: #a89f9a;
+  --ink: var(--night-ink);
+  --ink-muted: var(--night-ink-muted);
   --subtle: rgb(255 255 255 / 0.72);
   --faint: rgb(255 255 255 / 0.5);
   --tint: #ffffff;
@@ -175,7 +193,7 @@
   --on-inverse: #0b0708;
   --destructive-ink: #ff939d;
   --field: rgb(255 255 255 / 0.07);
-  --rail: #110c0d;
+  --rail: var(--night-subtle);
   --tone-red: #3a1719;
   --tone-red-hover: #481c1f;
   --tone-ember: #3a1d10;
@@ -195,12 +213,12 @@
    design-system.css sets on :root. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0b0708;
-  --surface: #141011;
-  --surface-raised: #1c1617;
-  --surface-hover: #261e1f;
-  --control: #261e1f;
-  --control-hover: #30272a;
+  --ground: var(--night-canvas);
+  --surface: var(--night-surface);
+  --surface-raised: var(--night-raised);
+  --surface-hover: var(--night-hover);
+  --control: var(--night-hover);
+  --control-hover: var(--night-strong);
   --hairline-color: rgb(255 236 230 / 0.1);
   --border-control: rgb(255 236 230 / 0.16);
   --chili-hi: #ff5a66;
@@ -268,8 +286,22 @@
 /* ---- Joshua Miller's WorldStreet design system (8 Dec 2026) ----------
    Rebrand by repointing: on <html> Xstream's own roles read the DS's values in both themes (the DS switches on
    html.dark, which lib/theme.ts and the head script keep in step with data-theme). Islands (data-theme="dark" on
-   a subtree: sheets and players over video) keep the Afterglow values above, so the picture rooms look as they
-   did. Not repointed on purpose: Ember, Value (money gold), Heat, Foil and the glows, the brand's own moments. */
+   a subtree: sheets and players over video) take their surfaces and ink from the same night palette and keep
+   their own lines, tones and shadows above. Not repointed on purpose: Ember, Value (money gold), Heat, Foil and the glows, the brand's own moments. */
+html.dark[data-platform="xtream"] {
+  --ws-bg-canvas: var(--night-canvas);
+  --ws-bg-subtle: var(--night-subtle);
+  --ws-surface-default: var(--night-surface);
+  --ws-surface-elevated: var(--night-raised);
+  --ws-surface-hover: var(--night-hover);
+  --ws-surface-strong: var(--night-strong);
+  --ws-border-subtle: var(--night-line);
+  --ws-border-default: var(--night-line-strong);
+  --ws-text-primary: var(--night-ink);
+  --ws-text-secondary: var(--night-ink-2);
+  --ws-text-muted: var(--night-ink-muted);
+}
+
 :root,
 :root[data-theme] {
   --ground: var(--ws-bg-canvas);
@@ -320,6 +352,11 @@
   --font-display: var(--ws-font-family-brand);
   --font-geist-sans: var(--ws-font-family-ui);
   --font-geist-mono: var(--ws-font-family-mono);
+}
+
+/* On paper the navigation frame keeps the card's shade: the DS's subtle is too close to its white page to show. */
+:root[data-theme="light"] {
+  --rail: var(--ws-surface-default);
 }
 
 /* Derived tokens, restated wherever a theme is set. */
@@ -835,7 +872,7 @@ html[data-studio-live] [data-app-main] { margin-left: 0 !important; }
    drawer is the studio sheet turned on its side: lit edge, deep shadow. */
 /* The page's own ground, frosted, with a hairline on top (owner, 2026-09-24). */
 .tabbar-glass {
-  background: rgb(11 7 8 / 0.78);
+  background: color-mix(in srgb, var(--night-canvas) 78%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   backdrop-filter: blur(22px) saturate(1.4);
   box-shadow: inset 0 1px 0 rgba(255, 236, 230, 0.1);
@@ -852,8 +889,8 @@ html[data-studio-live] [data-app-main] { margin-left: 0 !important; }
   box-shadow: 0 -18px 48px rgb(60 30 20 / 0.14);
 }
 [data-theme="dark"] .tabbar-glass {
-  background: rgb(11 7 8 / 0.78);
-  box-shadow: inset 0 1px 0 rgba(255, 236, 230, 0.1);
+  background: color-mix(in srgb, var(--night-canvas) 78%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 [data-theme="dark"] .sheet-obj {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 -24px 64px rgba(0, 0, 0, 0.65);

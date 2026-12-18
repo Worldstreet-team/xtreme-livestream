@@ -142,20 +142,20 @@ text-value · bg-foil · text-foil`}
       </Spec>
 
       <Spec
-        name="Warm neutrals"
-        summary="A black with a hint of red, never a flat grey. Each step up is one surface: the page, a card, something raised, a control. Hairlines are the palest warm white."
+        name="Night neutrals"
+        summary="A cool charcoal, never pure black. Each step up is one surface: the page, a card, something raised, a control. Hairlines are one step of the same charcoal."
         wire={`bg-ground  bg-surface (bg-card)  bg-surface-raised (bg-popover)
 bg-control  hover:bg-control-hover  border-hairline
 text-foreground  text-muted-foreground`}
       >
         <div className="grid h-full grid-cols-2 gap-2 sm:grid-cols-3">
           {[
-            ["Ground", "#0B0708", "bg-ground"],
-            ["Surface", "#141011", "bg-surface"],
-            ["Raised", "#1C1617", "bg-surface-raised"],
-            ["Control", "#261E1F", "bg-control"],
-            ["Control hover", "#30272A", "bg-control-hover"],
-            ["Hairline", "rgb 255 236 230 / .1", "border-hairline"],
+            ["Ground", "#111113", "bg-ground"],
+            ["Surface", "#1F2024", "bg-surface"],
+            ["Raised", "#26272C", "bg-surface-raised"],
+            ["Control", "#2E2F35", "bg-control"],
+            ["Control hover", "#3B3D45", "bg-control-hover"],
+            ["Hairline", "#25262A", "border-hairline"],
           ].map(([name, hex, cls]) => (
             <div key={name} className={cn("flex min-h-[88px] flex-col justify-end rounded-[16px] p-3 shadow-[inset_0_0_0_1px_var(--hairline-color)]", cls !== "border-hairline" && cls)}>
               <p className="text-[13px] font-semibold">{name}</p>
