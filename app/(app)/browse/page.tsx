@@ -1,15 +1,15 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Eye,
+  ArrowLeft,
   SquaresFour,
   Rows,
   Tag,
   Broadcast,
   Clock,
-  X,
   MagnifyingGlass,
   CaretDown,
 } from "@/components/icons";
@@ -20,9 +20,8 @@ import { EventCard } from "@/components/app/event-card";
 import { StreamArt } from "@/components/app/stream-art";
 import { SelectField } from "@/components/ui/select-field";
 import { Empty } from "@/components/app/empty";
-import { Pill, PillLink } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { PillTabs } from "@/components/ui/tabs";
-import { Badge, LiveBadge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api-client";
 import {
   CATEGORY_GROUPS,
@@ -169,7 +168,7 @@ function Browse() {
           <CategoryHeader category={category} summary={summary} onClear={() => setParams({ category: null, tag: null })} />
         ) : (
           <>
-            <h1 className="sr-only">Browse categories</h1>
+            <h1 className="mb-4 text-[28px] leading-tight font-bold tracking-[-0.02em] text-foreground md:mb-6 md:text-[34px]">Browse</h1>
             {/* Phones: search lives here — Vivid has its seat in the top bar.
                 The pill opens the bar's own search row, typeahead and all. */}
             <button
@@ -185,7 +184,7 @@ function Browse() {
 
         {!category && (
           <PillTabs
-            className="mb-6 md:mb-8"
+            className="mb-6 w-full md:mb-8"
             label="Browse"
             items={[
               { id: "categories" as const, label: "Categories", icon: SquaresFour },
@@ -232,37 +231,33 @@ function CategoryHeader({
   summary?: CategorySummary;
   onClear: () => void;
 }) {
-  // A category is a place, not a filter: it gets a banner of its own art,
-  // the numbers that matter, and a way back — never a "clear filter" link.
+  // A category is a place, not a filter (the Figma handoff's category page):
+  // the way back above it, its own art, its name, and how many are live.
+  const live = summary?.live ?? 0;
   return (
-    <div className="relative mb-8 overflow-hidden rounded-sm">
-      <div className="absolute inset-0 scale-110 opacity-40 blur-3xl" aria-hidden>
-        <StreamArt src={summary?.cover ?? null} category={category} alt="" seed={category} size={{ w: 640, h: 360 }} />
-      </div>
-      <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/70 to-background/40" />
-      <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-
-      <div className="relative flex items-end gap-6 p-5 md:p-7">
-        <div className="relative aspect-[3/4] w-28 shrink-0 overflow-hidden rounded-sm shadow-popover ring-1 ring-tint/[0.1] sm:w-36">
+    <div className="mb-8">
+      <Link
+        href="/browse"
+        onClick={(e) => {
+          e.preventDefault();
+          onClear();
+        }}
+        className="mb-5 flex w-fit items-center gap-2 text-[14px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft size={16} weight="bold" />
+        Browse categories
+      </Link>
+      <div className="flex items-center gap-5 md:gap-6">
+        <div className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-lg sm:w-[120px]">
           <StreamArt src={summary?.cover ?? null} category={category} alt={category} seed={category} size={{ w: 480, h: 640 }} />
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground/70 uppercase">Category</p>
-          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-foreground md:text-4xl">{category}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {(summary?.live ?? 0) > 0 ? <LiveBadge size="md">{` · ${summary?.live}`}</LiveBadge> : <Badge variant="muted" size="md">Nobody live yet</Badge>}
-            <Badge variant="glass" size="md" icon={<Eye size={13} weight="bold" />}>
-              {formatNumber(summary?.viewers ?? 0)} watching
-            </Badge>
-          </div>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <PillLink href="/browse" size="sm" variant="glass" icon={<SquaresFour size={14} />}>
-              All categories
-            </PillLink>
-            <Pill size="sm" variant="ghost" icon={<X size={13} weight="bold" />} onClick={onClear}>
-              Close
-            </Pill>
-          </div>
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-bold tracking-[-0.02em] text-foreground md:text-[34px]">{category}</h1>
+          <p className={cn("mt-2 flex items-center gap-1.5 text-[15px]", live > 0 ? "text-foreground/90" : "text-muted-foreground")}>
+            {live > 0 && <Broadcast size={17} weight="bold" className="text-chili-hi" aria-hidden />}
+            {live > 0 ? `${formatNumber(live)} live channel${live === 1 ? "" : "s"}` : "Nobody live yet"}
+            {live > 0 && (summary?.viewers ?? 0) > 0 && <span className="text-muted-foreground"> · {formatNumber(summary!.viewers)} watching</span>}
+          </p>
         </div>
       </div>
     </div>
@@ -307,7 +302,7 @@ function CategoriesTab({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [pages, setPages] = useState(1);
-  const { ref, columns } = useGridColumns(150, 16);
+  const { ref, columns } = useGridColumns(200, 16);
 
   const group = CATEGORY_GROUPS.find((g) => g.label === vertical) ?? null;
 
@@ -362,7 +357,7 @@ function CategoriesTab({
         ))}
       </div>
 
-      <div ref={ref} data-tour="browse-categories" className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-7">
+      <div ref={ref} data-tour="browse-categories" className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-4 gap-y-7">
         {visible.map((c) => (
           <CategoryCard key={c.category} category={c} />
         ))}
@@ -386,7 +381,7 @@ function CategoriesTab({
           {loading ? (
             <RowSkeleton />
           ) : groupStreams.length > 0 ? (
-            <Shelf id="vertical-live" title="LIVE streams">
+            <Shelf id="vertical-live" title="Live now">
               {groupStreams.map((item, slot) => (
                 <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "browse", row: `vertical-${group.label}`, slot }} />
               ))}
@@ -498,7 +493,7 @@ function LiveTab({
           // Rows, never a stacked wall (owner, 2026-09-24): one sliding row
           // per vertical, or a single row inside a category.
           <div className="space-y-9">
-            {(category ? [{ label: "LIVE streams", items }] : byVertical(items)).map((row) => (
+            {(category ? [{ label: "Live now", items }] : byVertical(items)).map((row) => (
               <Shelf key={row.label} id={`live-${row.label}`} title={row.label}>
                 {row.items.map((item, slot) => (
                   <StreamCard
