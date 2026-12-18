@@ -6,7 +6,7 @@ import { PlatformDots } from "@/components/platform-dots";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MagnifyingGlass, SignIn, X, ArrowLeft } from "@/components/icons";
+import { MagnifyingGlass, SignIn, X, ArrowLeft, SidebarSimple } from "@/components/icons";
 import { VividLauncher } from "@/components/vivid/vivid-voice-control";
 import { PointsChip } from "@/components/app/points-chip";
 import { apiFetch } from "@/lib/api-client";
@@ -55,7 +55,14 @@ interface ChannelHit {
 const ICON_BTN =
   "press flex size-9 shrink-0 items-center justify-center rounded-full bg-control text-foreground transition-colors hover:bg-control-hover md:size-10";
 
-export function TopBar({ onMenu }: { onMenu: () => void }) {
+export function TopBar({
+  onMenu,
+  rail,
+}: {
+  onMenu: () => void;
+  /** Desktop: the rail's collapse control. Absent where the rail's width is forced (tablets). */
+  rail?: { collapsed: boolean; onToggle: () => void };
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isLoading } = useAuth();
@@ -167,6 +174,20 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
           {/* Messages live in the drawer on a phone, so the way in says when something's waiting. */}
           {user && unreadThreads > 0 && <span aria-hidden className="absolute top-1.5 right-1 size-2.5 rounded-full bg-chili ring-2 ring-background" />}
         </button>
+        {rail && (
+          <Tip label={rail.collapsed ? "Expand the sidebar" : "Collapse the sidebar"} side="bottom">
+            <button
+              type="button"
+              onClick={rail.onToggle}
+              aria-label={rail.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-pressed={rail.collapsed}
+              className="press -ml-2 hidden size-9 items-center justify-center rounded-full text-subtle transition-colors hover:bg-control hover:text-foreground md:flex"
+            >
+              {/* Rail on the left, like ours — Solar draws it on the right. */}
+              <SidebarSimple size={20} mirrored />
+            </button>
+          </Tip>
+        )}
       </div>
 
       {/* Search: dead centre on desktop; a row over the whole bar on phones. */}
