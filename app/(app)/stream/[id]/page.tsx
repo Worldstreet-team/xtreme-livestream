@@ -325,6 +325,8 @@ export default function StreamPage({
   // LiveKit
   const roomRef = useRef<Room | null>(null);
   const videoElRef = useRef<HTMLVideoElement>(null);
+  /** The desktop player's blurred copy of the picture, behind an upright stream. */
+  const backdropElRef = useRef<HTMLVideoElement | null>(null);
   const [connected, setConnected] = useState(false);
   // Joined-the-room and actually-receiving-video are different things: an
   // OBS stream is flagged live the moment the key is issued, long before the
@@ -1467,6 +1469,11 @@ export default function StreamPage({
     // visibility entry that adaptiveStream can read as "nobody is watching".
     track.detach();
     track.attach(el);
+    // The desktop player's blurred backdrop shows the same stream (no second subscription).
+    if (backdropElRef.current) {
+      backdropElRef.current.srcObject = el.srcObject;
+      void backdropElRef.current.play().catch(() => {});
+    }
     // hostTrackEpoch: re-attach when the track OBJECT is replaced, which
     // `hasVideo` alone can't see.
   }, [hasVideo, connected, isMobileView, hostTrackEpoch]);
@@ -3412,12 +3419,29 @@ export default function StreamPage({
                   host={{ name: hostName, avatar: streamer.avatar }}
                   mainLabel={hostName}
                   main={
-                    <div className="relative size-full">
+                    <div className="relative size-full overflow-hidden">
+                      {/* TikTok's way: an upright picture in the wide player sits on a blurred, dimmed copy of
+                          itself instead of black bars. The same stream as the picture, so it costs no data. */}
+                      {!sharing && (
+                        <video
+                          ref={(el) => {
+                            backdropElRef.current = el;
+                            // Mounted after the picture started (a screen share ended): pick the stream up now.
+                            if (el && !el.srcObject && videoElRef.current?.srcObject) el.srcObject = videoElRef.current.srcObject;
+                          }}
+                          aria-hidden
+                          muted
+                          autoPlay
+                          playsInline
+                          tabIndex={-1}
+                          className="pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-50 blur-2xl"
+                        />
+                      )}
                       <video
                         ref={videoElRef}
                         autoPlay
                         playsInline
-                        className={cn("size-full", sharing ? "object-cover" : "object-contain")}
+                        className={cn("relative size-full", sharing ? "object-cover" : "object-contain")}
                       />
                     </div>
                   }
