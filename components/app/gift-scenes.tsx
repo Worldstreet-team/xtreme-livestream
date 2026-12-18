@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { giftArtUrl, type GiftDef } from "@/lib/gifts";
 import { seeds, type SceneSpec } from "@/lib/gift-scenes";
+import type { GiftClip } from "@/lib/gift-clips";
+import { cn } from "@/lib/utils";
 import "./gift-scenes.css";
 
 /**
@@ -376,6 +378,53 @@ export function GiftFloat({ piece }: { piece: FloatPiece }) {
           <Art gift={piece.gift} emoji={piece.emoji} size={`${piece.size}cqh`} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A big gift's film (lib/gift-clips.ts): the clip rising into the lower picture, fading into it at the top, muted
+ * (the room's sound is the host's). Reports back once: `ok` when it played to its end, not `ok` when it couldn't
+ * start (the file is missing, the network is slow), so the overlay can draw the gift's scene instead.
+ */
+export function GiftFilm({ clip, onEnd }: { clip: GiftClip; onEnd: (ok: boolean) => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const started = useRef(false);
+  const done = useRef(false);
+  const finish = useCallback(
+    (ok: boolean) => {
+      if (done.current) return;
+      done.current = true;
+      if (!ok) return onEnd(false);
+      setLeaving(true);
+      setTimeout(() => onEnd(true), 320);
+    },
+    [onEnd],
+  );
+  // Not playing within a beat: the scene goes on instead, so a gift is never a blank moment.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (!started.current) finish(false);
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [finish]);
+  return (
+    <div className={cn("gs-film", clip.placement === "full" && "full", leaving && "leaving")}>
+      <video
+        src={clip.src}
+        poster={clip.poster}
+        muted
+        autoPlay
+        playsInline
+        preload="auto"
+        aria-hidden
+        tabIndex={-1}
+        onPlaying={() => {
+          started.current = true;
+        }}
+        onEnded={() => finish(true)}
+        onError={() => finish(started.current)}
+      />
     </div>
   );
 }

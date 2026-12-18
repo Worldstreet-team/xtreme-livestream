@@ -953,3 +953,40 @@
     transition: none;
   }
 }
+
+/* ---- Film: a big gift's own clip, rising into the lower picture and fading into it at the top ---- */
+.gs-film {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 60%;
+  mask-image: linear-gradient(to bottom, transparent, #000 24%);
+  animation: gs-film-in 420ms var(--gs-soft) both;
+}
+.gs-film.full {
+  inset: 0;
+  height: auto;
+  mask-image: none;
+}
+.gs-film.leaving {
+  animation: gs-film-out 320ms var(--gs-in) forwards;
+}
+.gs-film video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes gs-film-in {
+  from {
+    transform: translateY(6%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes gs-film-out {
+  to {
+    opacity: 0;
+  }
+}

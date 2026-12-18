@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GiftAlert } from "@/components/xtream/gift-alert";
-import { GiftFloat, GiftScene, type FloatPiece, type PlayingScene } from "@/components/app/gift-scenes";
+import { GiftFilm, GiftFloat, GiftScene, type FloatPiece, type PlayingScene } from "@/components/app/gift-scenes";
+import { loadGiftClips, savesData, warmGiftClips, type GiftClip, type GiftClips } from "@/lib/gift-clips";
 import { MAX_FLOATS, MAX_QUEUED_SCENES, sceneForEmoji } from "@/lib/gift-scenes";
 
 /**
@@ -17,6 +18,9 @@ import { MAX_FLOATS, MAX_QUEUED_SCENES, sceneForEmoji } from "@/lib/gift-scenes"
  * - The small gifts dance up the right side, a few copies swaying as they rise.
  * - Everything from the Rocket up plays its scene (lib/gift-scenes.ts): a launch, confetti, a spinning diamond, a
  *   crown landing on the head, a lion running over a hill… one at a time, in the order sent.
+ *
+ * - A big gift with a film of its own (lib/gift-clips.ts: an optional manifest of clips) plays that instead of its
+ *   drawn scene; a film that can't start hands over to the scene, so a gift is never a blank moment.
  *
  * Under reduced motion only the banners show, and they fade instead of sliding. Purely presentational: parents feed
  * it through the handle from `onReady`, because tip events arrive inside a LiveKit callback, not React state.
@@ -62,10 +66,13 @@ const reducedNow = () => Boolean(window.matchMedia?.(REDUCED).matches);
 export function GiftOverlay({
   onReady,
   laneBottom = "64px",
+  films = true,
 }: {
   onReady: (handle: GiftOverlayHandle) => void;
   /** Where the banner lane starts, from the bottom — phones lift it above the chat. */
   laneBottom?: string;
+  /** Big gifts may play their films (off on the data saver and radio pictures); the drawn scenes play either way. */
+  films?: boolean;
 }) {
   const reduced = useSyncExternalStore(subscribeReduced, reducedNow, () => false);
   const reducedRef = useRef(reduced);
@@ -77,6 +84,26 @@ export function GiftOverlay({
   const bannersRef = useRef<Banner[]>([]);
   const [floats, setFloats] = useState<FloatPiece[]>([]);
   const [scene, setScene] = useState<PlayingScene | null>(null);
+  /** The film playing for the current scene, when it has one and it's allowed. */
+  const [film, setFilm] = useState<GiftClip | null>(null);
+  const clipsRef = useRef<GiftClips>({});
+  const filmsRef = useRef(films);
+  useEffect(() => {
+    filmsRef.current = films;
+  }, [films]);
+  // The films' manifest, once, and the clips warmed into the cache while the page is idle.
+  useEffect(() => {
+    if (!films || savesData()) return;
+    let alive = true;
+    void loadGiftClips().then((clips) => {
+      if (!alive) return;
+      clipsRef.current = clips;
+      warmGiftClips(clips);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [films]);
   const sceneRef = useRef<PlayingScene | null>(null);
   const queue = useRef<PlayingScene[]>([]);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>[]>>(new Map());
@@ -117,8 +144,26 @@ export function GiftOverlay({
     const next = queue.current.shift() ?? null;
     sceneRef.current = next;
     setScene(next);
-    if (next) later("scene", next.spec.ms, () => playNextRef.current());
+    const clip = next && filmsRef.current && !savesData() && next.gift ? (clipsRef.current[next.gift.id] ?? null) : null;
+    setFilm(clip);
+    // A film ends itself (or hands over to the scene); this is only the longest it may hold the picture.
+    if (next) later("scene", clip ? clip.maxMs : next.spec.ms, () => playNextRef.current());
   }, [later]);
+
+  /** The film finished, or couldn't start: next in line, or the gift's drawn scene in its place. */
+  const filmEnded = useCallback(
+    (ok: boolean) => {
+      cancel("scene");
+      setFilm(null);
+      const current = sceneRef.current;
+      if (ok || !current) {
+        playNextRef.current();
+        return;
+      }
+      later("scene", current.spec.ms, () => playNextRef.current());
+    },
+    [cancel, later],
+  );
   useEffect(() => {
     playNextRef.current = playNext;
   }, [playNext]);
@@ -204,7 +249,7 @@ export function GiftOverlay({
 
   return (
     <div className="gs-layer pointer-events-none absolute inset-0 z-20 overflow-hidden">
-      {scene && <GiftScene key={scene.id} scene={scene} />}
+      {scene && (film ? <GiftFilm key={`film-${scene.id}`} clip={film} onEnd={filmEnded} /> : <GiftScene key={scene.id} scene={scene} />)}
       {floats.map((p) => (
         <GiftFloat key={p.id} piece={p} />
       ))}
