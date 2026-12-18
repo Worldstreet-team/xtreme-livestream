@@ -3026,7 +3026,11 @@ export default function StreamPage({
         {muted && stream.isLive && hasVideo && !playbackError && !viewerView && (
           <button
             onClick={toggleMute}
-            className="obj-on press absolute top-[max(env(safe-area-inset-top),12px)] left-1/2 z-40 mt-24 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"
+            className={cn(
+              "obj-on press absolute top-[max(env(safe-area-inset-top),12px)] left-1/2 z-40 mt-24 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold",
+              // A battle on the full picture: under its scoreboard, not over the clock.
+              opponent && !band && "mt-[232px]"
+            )}
           >
             <SpeakerSlash size={16} weight="fill" />
             Tap to unmute

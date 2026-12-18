@@ -100,7 +100,7 @@ export function BattleBar({
         : "Gifts decide it";
 
   return (
-    <div className={cn("pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-1.5 md:inset-x-4 md:top-4", className)}>
+    <div className={cn("pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-1.5 md:inset-x-4", className)}>
       {/* The bar: our red against their blue, each total inside its own end, meeting at a white-hot seam. */}
       <div className="relative">
         <div
