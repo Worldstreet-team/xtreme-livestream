@@ -270,10 +270,14 @@ export function LiveChat({
   const appendedRef = useRef(0);
   const arrivalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // The battle bar's "Back this side" opens the same gift panel from outside
-  // the chat column, so backing a side is one tap from the player.
+  // The battle bar's "Back this side" and the gift bar under the player open
+  // the same gift panel from outside the chat column; the gift bar names the
+  // gift to have picked.
+  const [giftPick, setGiftPick] = useState<{ id: string; n: number } | null>(null);
   useEffect(() => {
-    const open = () => {
+    const open = (e: Event) => {
+      const gift = (e as CustomEvent<{ gift?: string } | undefined>).detail?.gift;
+      setGiftPick(gift ? { id: gift, n: Date.now() } : null);
       setGiftTab("gifts");
       setShowGiftPanel(true);
     };
@@ -1001,6 +1005,7 @@ export function LiveChat({
 
   const requestsForMe = !isHost && !crew && Boolean(user) && requests.menu.open;
   const openGifts = (tab: GiftTab) => {
+    setGiftPick(null);
     setGiftTab(tab);
     setShowGiftPanel(true);
     setShowReactions(false);
@@ -1519,6 +1524,7 @@ export function LiveChat({
         onSend={(choice) => void sendGift(choice)}
         onShout={(usdMinor, message) => void sendShout(usdMinor, message)}
         openTab={giftTab}
+        openGift={giftPick}
         requests={
           requestsForMe || requests.mine.pending.length > 0
             ? {

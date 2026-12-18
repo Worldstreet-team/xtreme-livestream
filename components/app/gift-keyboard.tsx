@@ -46,6 +46,7 @@ export function GiftKeyboard({
   onShout,
   requests,
   openTab = "gifts",
+  openGift = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -68,6 +69,8 @@ export function GiftKeyboard({
   } | null;
   /** Which tab it opens on. */
   openTab?: GiftTab;
+  /** A gift to have picked, from the gift bar; `n` changes on each tap, so tapping the same gift again still picks it. */
+  openGift?: { id: string; n: number } | null;
 }) {
   const phone = usePhone();
   const [tab, setTab] = useState<GiftTab>(openTab);
@@ -92,12 +95,14 @@ export function GiftKeyboard({
   // seen, so there's no effect-driven second pass. The slide-down before
   // unmount is driven by the closing flag so the sheet never just vanishes.
   const [seenOpen, setSeenOpen] = useState(open);
+  const [seenGift, setSeenGift] = useState(openGift?.n);
   if (open !== seenOpen) {
     setSeenOpen(open);
+    setSeenGift(openGift?.n);
     if (open) {
       setClosing(false);
       setTab(openTab);
-      setPicked(null);
+      setPicked(openGift?.id ?? null);
       setCustom("");
       setShoutText("");
       setItem(null);
@@ -105,6 +110,12 @@ export function GiftKeyboard({
       setOrderError(null);
       setOrdered(null);
     }
+  }
+  // Tapped in the gift bar while already up: that gift, on the stickers.
+  if (open && openGift && openGift.n !== seenGift) {
+    setSeenGift(openGift.n);
+    setTab("gifts");
+    setPicked(openGift.id);
   }
   // Requests closed while the sheet was up: back to the stickers.
   const requestsOpen = Boolean(requests?.menu.open);

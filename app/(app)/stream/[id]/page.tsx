@@ -42,6 +42,7 @@ import { signInHref } from "@/lib/auth-urls";
 import { BattleBar } from "@/components/app/battle-bar";
 import { BattleResultSheet } from "@/components/app/battle-result-card";
 import { GiftEffects, type GiftEffectsHandle } from "@/components/app/gift-effects";
+import { GiftBar } from "@/components/app/gift-bar";
 import { SetStinger } from "@/components/app/set-stinger";
 import { anchorsListener, useAnchorFeed } from "@/lib/face-anchors";
 import { brandWithSet, setById } from "@/lib/sets";
@@ -3377,7 +3378,8 @@ export default function StreamPage({
               isFullscreen && "flex",
               theaterMode
                 ? "aspect-video lg:aspect-auto lg:h-[85vh]"
-                : "aspect-video",
+                : // TikTok's way on desktop: a tall card that fills the screen down to the gift bar, not a 16:9 strip.
+                  "aspect-video lg:mx-4 lg:mt-2 lg:aspect-auto lg:h-[calc(100dvh-4rem-7.5rem)] lg:min-h-[420px] lg:w-auto lg:overflow-hidden lg:rounded-[20px]",
               !controlsVisible && stream.isLive && "cursor-none"
             )}
             ref={videoContainerRef}
@@ -3544,36 +3546,73 @@ export default function StreamPage({
               />
             )}
 
-            {/* Stream overlay info */}
-            <div
-              className={cn(
-                "absolute top-4 left-4 flex items-center gap-1.5 transition-opacity duration-300",
-                !controlsVisible && stream.isLive && "opacity-0"
+            {/* Who's on, TikTok's way and as on a phone: the host's face in its ring, name and likes, and Ally,
+                always up at the top left. The live badge and the clock ride beside it and hide with the controls. */}
+            <div className="absolute top-4 left-4 z-20 flex max-w-[calc(100%-14rem)] items-center gap-2">
+              <div className="obj flex min-w-0 items-center gap-2 rounded-full p-1">
+                <Link href={`/c/${streamer.username}`} className="flex min-w-0 items-center gap-2.5 pr-1.5">
+                  <UserAvatar src={streamer.avatar} name={hostName} size={36} ring={stream.isLive ? "live" : "seen"} ringGapClassName="bg-black" />
+                  <span className="min-w-0 leading-tight">
+                    <span className="block truncate text-[14px] font-semibold text-white">{hostName}</span>
+                    <span className="flex items-center gap-1 truncate text-[11.5px] text-white/70 tabular-nums">
+                      <Heart size={11} weight="fill" className="text-chili-hi" />
+                      {formatNumber(likeCount)}
+                    </span>
+                  </span>
+                </Link>
+                {!isFollowing && allyButton("sm")}
+              </div>
+              <div
+                className={cn(
+                  "flex min-w-0 items-center gap-1.5 transition-opacity duration-300",
+                  !controlsVisible && stream.isLive && "opacity-0"
+                )}
+              >
+                {stream.isLive && (preview.on ? <PracticeBadge /> : <LiveBadge size="md" />)}
+                {stream.isLive && aiVoice && <AiVoiceBadge />}
+                {stream.isLive && (
+                  <Badge variant="glass" size="md" icon={<Clock size={14} />} className="font-mono">
+                    {elapsed}
+                  </Badge>
+                )}
+                {stream.isLive &&
+                  (connQuality === "poor" || connQuality === "lost") && (
+                    <Badge variant="glass" size="md" icon={<CellSignalLow size={14} weight="fill" />} className="text-ember-hi">
+                      Weak connection
+                    </Badge>
+                  )}
+              </div>
+            </div>
+
+            {/* The room, top right: its leaders' faces, ranked, and how many are watching. */}
+            <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+              {(topGifters.length > 0 || topFans.length > 0) && (
+                <span className="flex shrink-0 -space-x-2" title={topGifters.length > 0 ? "Top gifters" : "Top fans"}>
+                  {(topGifters.length > 0 ? topGifters : topFans).slice(0, 3).map((g, i) => (
+                    <span key={g.userId ?? g.username} className="relative">
+                      <UserAvatar src={g.avatar} name={g.displayName || g.username} size={30} className="size-[30px] ring-2 ring-black" />
+                      <span
+                        className={cn(
+                          "absolute -bottom-1 left-1/2 flex h-3.5 min-w-3.5 -translate-x-1/2 items-center justify-center rounded-full px-0.5 font-mono text-[8.5px] font-bold ring-2 ring-black",
+                          i === 0 ? (topGifters.length > 0 ? "bg-value text-[#1b1406]" : "bg-ember text-on-ember") : "bg-white text-[#0b0708]"
+                        )}
+                      >
+                        {i + 1}
+                      </span>
+                    </span>
+                  ))}
+                </span>
               )}
-            >
-              {stream.isLive && (preview.on ? <PracticeBadge /> : <LiveBadge size="md" />)}
-              {stream.isLive && aiVoice && <AiVoiceBadge />}
               <Badge variant="glass" size="md" icon={<Eye size={14} />}>
                 {stream.isLive
                   ? // Prefer the room roster once we're actually in the room;
                     // until then (or if the join failed) the server's last
                     // known count beats showing a confident "0 watching".
-                    `${formatNumber(connected ? viewerCount : stream.viewers)} watching`
+                    formatNumber(connected ? viewerCount : stream.viewers)
                   : // `viewers` is the live concurrent count and is 0 for an
                     // ended stream; peak is what actually describes it.
                     `${formatNumber(stream.peakViewers ?? 0)} peak`}
               </Badge>
-              {stream.isLive && (
-                <Badge variant="glass" size="md" icon={<Clock size={14} />} className="font-mono">
-                  {elapsed}
-                </Badge>
-              )}
-              {stream.isLive &&
-                (connQuality === "poor" || connQuality === "lost") && (
-                  <Badge variant="glass" size="md" icon={<CellSignalLow size={14} weight="fill" />} className="text-ember-hi">
-                    Weak connection
-                  </Badge>
-                )}
             </div>
 
             {/* Volume controls */}
@@ -3709,6 +3748,11 @@ export default function StreamPage({
               </aside>
             )}
           </div>
+
+          {/* The gift bar, TikTok's way: under the player on desktop while it's live (not for the host, nor a preview). */}
+          {stream.isLive && !isOwner && !preview.on && !theaterMode && (
+            <GiftBar signInHref={user ? null : signInHref(`/stream/${id}`)} className="mx-4 mt-3 hidden lg:flex" />
+          )}
 
           {/* Chat beneath the player, when the viewer has put it there */}
           {chatPlacement === "below" && !theaterMode && !isFullscreen && (
