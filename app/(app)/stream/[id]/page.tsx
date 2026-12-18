@@ -33,7 +33,7 @@ import { MessageButton } from "@/components/app/message-button";
 import { streamContext } from "@/lib/messaging";
 import { Pill, PillLink } from "@/components/ui/pill";
 import { Badge, LiveBadge } from "@/components/ui/badge";
-import { centsToDollars } from "@/lib/gifts";
+import { centsToDollars, giftByEmoji } from "@/lib/gifts";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tip } from "@/components/ui/tip";
 import { Textarea } from "@/components/ui/textarea";
@@ -1366,13 +1366,19 @@ export default function StreamPage({
               ? `$${amountStr.slice(0, -3)}`
               : `$${amountStr}`;
             // The Set's effect for this gift, round the host's face.
-            effectsRef.current?.gift({ emoji: data.emoji }, { id: String(data.id ?? "") });
+            let played: string | null = effectsRef.current?.gift({ emoji: data.emoji }, { id: String(data.id ?? "") }) ?? null;
+            // A crown goes on the host's head, TikTok's way, whenever their face is known — Set or not.
+            if (!played && giftByEmoji(data.emoji)?.id === "crown" && anchorFeed.sample().face) {
+              effectsRef.current?.play("crown");
+              played = "crown";
+            }
             giftOverlayRef.current?.push({
               id: String(data.id ?? `tip-${Date.now()}-${Math.random()}`),
               username: data.username,
               emoji: data.emoji || "💰",
               amountLabel: label,
               amountUsdMinor: cents,
+              played,
             });
             setTopGifters((prev) => {
               const next = prev.map((g) =>
@@ -3486,7 +3492,8 @@ export default function StreamPage({
             {radio && stream.isLive && <RadioCard name={hostName} avatar={streamer.avatar} onPicture={() => pickPicture(dataMode)} />}
 
             {/* Gift spectacle layer */}
-            <GiftOverlay onReady={handleGiftOverlayReady} />
+            {/* Banners ride above the chat lane on the lower left, as on TikTok, not under it. */}
+            <GiftOverlay onReady={handleGiftOverlayReady} laneBottom={chatOnVideo ? "50%" : "88px"} />
 
             {/* The battle scoreboard, while a battle is on or just ended. */}
             {battle && (isBattleActive(battle) || battle.status === "ended") && (
