@@ -357,7 +357,7 @@ function CategoriesTab({
         ))}
       </div>
 
-      <div ref={ref} data-tour="browse-categories" className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-4 gap-y-7">
+      <div ref={ref} data-tour="browse-categories" className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-7 md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
         {visible.map((c) => (
           <CategoryCard key={c.category} category={c} />
         ))}
