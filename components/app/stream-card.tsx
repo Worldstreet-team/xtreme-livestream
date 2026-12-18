@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { SealCheck, Play, User } from "@/components/icons";
+import { SealCheck, Play, Eye } from "@/components/icons";
 import { type Stream, formatNumber } from "@/lib/categories";
 import { useImpression, type ImpressionMeta } from "@/lib/impressions";
 import { cn } from "@/lib/utils";
@@ -11,11 +11,10 @@ import { FollowButton } from "@/components/app/follow-button";
 import { Badge, LiveBadge } from "@/components/ui/badge";
 
 /**
- * A stream in a grid or shelf, at its simplest (owner, 2026-09-23: "just
- * the name of the stream and the streamer — high-tier simplicity"). The
- * thumbnail is the card: LIVE and the viewer count on the picture, nothing
- * else. Under it, the face, the title and who's streaming. No tags, no
- * category, no uptime — the shelf's header already says what kind it is.
+ * A stream in a grid or shelf, as the Figma handoff draws it: the thumbnail
+ * is the card, LIVE in its top corner and who's watching in the bottom one.
+ * Under it, the face, then three quiet lines: the title, who's streaming,
+ * and the category. No tags, no uptime.
  *
  * Two targets, not one: the thumbnail and title open the broadcast, while
  * the avatar, name and category open the channel and the category. Nesting
@@ -79,11 +78,13 @@ export function StreamCard({
         </span>
       )}
 
-      {/* LIVE and who's watching, together in the corner; a finished
+      {/* LIVE in the top corner, who's watching in the bottom one; a finished
           stream shows its length and the peak it reached instead. */}
-      <span className="absolute top-2 left-2 flex items-center gap-1">
+      <span className="absolute top-2 left-2">
         {stream.isLive ? <LiveBadge /> : <Badge variant="dark">{stream.duration}</Badge>}
-        <Badge variant="glass" icon={<User size={11} weight="fill" />}>
+      </span>
+      <span className="absolute bottom-2 left-2">
+        <Badge variant="glass" icon={<Eye size={12} weight="bold" />}>
           {stream.isLive ? formatNumber(stream.viewers) : `${formatNumber(stream.peakViewers ?? 0)} peak`}
         </Badge>
       </span>
@@ -134,7 +135,7 @@ export function StreamCard({
   return (
     <div ref={ref} className={cn("group", className)}>
       {thumb}
-      <div className={cn("mt-2 flex items-center gap-2.5", variant === "large" && "mt-2.5")}>
+      <div className={cn("mt-2.5 flex items-start gap-2.5", variant === "large" && "mt-3")}>
         <Link
           href={channelHref}
           className={cn("flex shrink-0", coHosts.length > 0 && "-space-x-3")}
@@ -175,6 +176,12 @@ export function StreamCard({
             </h3>
           </Link>
           {nameLine}
+          <Link
+            href={`/browse?category=${encodeURIComponent(stream.category)}`}
+            className="mt-px block w-fit max-w-full truncate text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {stream.category}
+          </Link>
         </div>
         {showFollow && (
           <FollowButton

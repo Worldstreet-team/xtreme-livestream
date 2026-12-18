@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CaretLeft, CaretRight } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,8 @@ export type ShelfSize = "large" | "standard" | "compact";
 /** Narrowest a card may be before the row fits one fewer. */
 const MIN_CARD: Record<ShelfSize, number> = {
   large: 360,
-  standard: 300,
+  // Four to a laptop row, as the Figma handoff lays out Home.
+  standard: 260,
   compact: 132,
 };
 
@@ -91,6 +93,7 @@ export function Shelf({
   accent,
   rows = 1,
   peek = false,
+  more,
   children,
   className,
 }: {
@@ -113,6 +116,8 @@ export function Shelf({
    * "3 and 1/2 so it looks a bit cutout"). Arrows still page whole cards.
    */
   peek?: boolean;
+  /** A quiet link at the header's end to the full list ("All live channels ›"). */
+  more?: { label: string; href: string };
   children: ReactNode;
   className?: string;
 }) {
@@ -179,9 +184,18 @@ export function Shelf({
           </h2>
           {reason && <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">{reason}</p>}
         </div>
-        {arrows && (
-          <div className="flex shrink-0 gap-1.5">
-            {([-1, 1] as const).map((dir) => (
+        {(arrows || more) && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {more && (
+              <Link
+                href={more.href}
+                className="mr-1.5 flex items-center gap-1 text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {more.label}
+                <CaretRight size={13} weight="bold" />
+              </Link>
+            )}
+            {arrows && ([-1, 1] as const).map((dir) => (
               <button
                 key={dir}
                 type="button"

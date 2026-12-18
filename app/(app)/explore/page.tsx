@@ -50,6 +50,8 @@ type ResultTab = "all" | "channels" | "live" | "categories";
 type ResultView = "grid" | "list";
 
 const REFRESH_MS = 30_000;
+/** A room under this many viewers counts as small (Home's "Small rooms to discover"). */
+const SMALL_ROOM = 150;
 const VIEWER_REFRESH_MS = 15_000;
 
 interface APIStream {
@@ -410,7 +412,7 @@ export default function ExplorePage() {
         )}
 
         {!filtered ? (
-          <RowsHome home={home} loading={homeLoading} />
+          <RowsHome home={home} loading={homeLoading} categories={liveCategories} />
         ) : (
           <FilteredResults
             search={search}
@@ -432,7 +434,7 @@ export default function ExplorePage() {
 
 /* ------------------------------------------------------------------ */
 
-function RowsHome({ home, loading }: { home: HomePage | null; loading: boolean }) {
+function RowsHome({ home, loading, categories }: { home: HomePage | null; loading: boolean; categories: CategorySummary[] }) {
   const feed = useMemo(() => (home ? buildFeed(home) : null), [home]);
 
   if (loading || !home || !feed) {
@@ -456,6 +458,8 @@ function RowsHome({ home, loading }: { home: HomePage | null; loading: boolean }
   // A quiet hour is not an empty page: the stage still carries what's
   // booked and the house promos, so only the feed goes missing.
   const nothingLive = home.rows.length === 0;
+  // The categories with someone live, most rooms first.
+  const browseable = categories.filter((c) => c.live > 0).sort((a, b) => b.live - a.live || b.viewers - a.viewers);
 
   const eventsShelf =
     feed.events.length > 0 ? (
@@ -502,21 +506,34 @@ function RowsHome({ home, loading }: { home: HomePage | null; loading: boolean }
         </Shelf>
       )}
 
-      {/* The feed, under category headers — two rows deep on desktop —
-          with the events slotted in after the second section (owner:
-          "events should appear in between feeds"), or at the end when
-          there's less than that. */}
-      {feed.sections.map((sec, i) => (
-        <Fragment key={sec.label}>
-          <Shelf id={`cat-${sec.label}`} title={sec.label} rows={2}>
-            {sec.items.map((item, slot) => (
-              <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: `cat-${sec.label}`, slot }} />
-            ))}
-          </Shelf>
-          {i === Math.min(1, feed.sections.length - 1) && eventsShelf}
-        </Fragment>
-      ))}
-      {feed.sections.length === 0 && eventsShelf}
+      {/* Then the Figma handoff's Home: the busiest rooms, the categories as
+          box art, and the small rooms that deserve a first viewer, with the
+          events after them. */}
+      {feed.top.length > 0 && (
+        <Shelf id="live-now" title="Live now" rows={2} more={{ label: "All live channels", href: "/browse" }}>
+          {feed.top.map((item, slot) => (
+            <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: "live-now", slot }} />
+          ))}
+        </Shelf>
+      )}
+
+      {browseable.length > 0 && (
+        <Shelf id="categories" title="Browse categories" size="compact" more={{ label: "All categories", href: "/browse" }}>
+          {browseable.map((c) => (
+            <CategoryCard key={c.category} category={c} />
+          ))}
+        </Shelf>
+      )}
+
+      {feed.small.length > 0 && (
+        <Shelf id="small-rooms" title="Small rooms to discover">
+          {feed.small.map((item, slot) => (
+            <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: "small-rooms", slot }} />
+          ))}
+        </Shelf>
+      )}
+
+      {eventsShelf}
     </div>
   );
 }
@@ -573,7 +590,18 @@ function buildFeed(home: HomePage) {
     .filter((it) => it.scheduledStartAt && once(it))
     .sort((a, b) => Date.parse(a.scheduledStartAt!) - Date.parse(b.scheduledStartAt!));
 
-  return { following, sections, events };
+  // Live now: every other live room, busiest first. Small rooms: the
+  // quietest of them (under SMALL_ROOM viewers), quietest first, when the
+  // night has more than a screenful, so the same rooms don't show twice.
+  const live = sections.flatMap((sec) => sec.items).sort((a, b) => b.viewers - a.viewers);
+  const TOP = 8;
+  const top = live.slice(0, TOP);
+  const small = live
+    .slice(TOP)
+    .filter((it) => it.viewers < SMALL_ROOM)
+    .sort((a, b) => a.viewers - b.viewers);
+
+  return { following, sections, events, top, small };
 }
 
 /* ------------------------------------------------------------------ */
