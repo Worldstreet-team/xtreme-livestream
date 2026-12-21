@@ -35,6 +35,8 @@ const EDGE = 8
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ")
 /** `--i` staggers the entrance (nav.css). */
 const stagger = (i: number) => ({ "--i": i }) as React.CSSProperties
+// Safari 16 has no Popover API (17+): no showPopover, and ":popover-open" is an invalid selector there (it throws).
+const POPOVER_API = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function"
 /** The platform's own colour: the brand wherever the DS isn't loaded. */
 const tint = (id: string) => {
   const c = WS_PLATFORMS.find((p) => p.id === id)?.color
@@ -352,6 +354,11 @@ export function PlatformSwitcherPanel({
   React.useEffect(() => {
     const p = pop.current
     if (!p) return
+    // No Popover API (Safari 16): the panel is a plain box, and nav.css shows it while data-open is set.
+    if (!POPOVER_API) {
+      p.toggleAttribute("data-open", open)
+      return
+    }
     // A menu that closes on select can still be tearing down, so open on the next frame.
     if (open && !p.matches(":popover-open")) {
       const id = requestAnimationFrame(() => p.isConnected && !p.matches(":popover-open") && p.showPopover())

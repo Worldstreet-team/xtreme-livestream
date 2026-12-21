@@ -637,3 +637,11 @@
   .wsn-trigger--dock .wsn-logo,
   .wsn-dock-item { transition: none; }
 }
+
+/* Safari 16 and older have no Popover API, so the switcher panel is a plain box: hidden until the switcher sets
+   data-open (platform-switcher.tsx). Unlayered, so it beats the layered open-state rules that name :popover-open. */
+@supports not selector(:popover-open) {
+  .wsn-pop { display: none; }
+  .wsn-pop[data-open] { display: flex; flex-direction: column; }
+  .wsn-pop--sheet[data-open] { opacity: 1; transform: none; }
+}
