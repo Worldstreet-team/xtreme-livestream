@@ -266,6 +266,7 @@ export function SceneRenderer({
   insets,
   stage,
   goal = null,
+  compactGoal = false,
   heat = null,
   hideRestricted = false,
 }: {
@@ -317,6 +318,8 @@ export function SceneRenderer({
   stage?: { top: string; height: string };
   /** The host's goal and how far it's got (goals.ts on the API). */
   goal?: StreamGoal | null;
+  /** A viewer's phone: the goal folds into a small pill that opens on a tap, so less sits over the picture. */
+  compactGoal?: boolean;
   /** The heat meter as of the last gift. */
   heat?: StreamHeat | null;
   /**
@@ -468,6 +471,7 @@ export function SceneRenderer({
         pipShown={showPip || chartMode}
         insets={insets}
         goal={goal}
+        compactGoal={compactGoal}
         heat={heat}
         hideRestricted={hideRestricted}
         interpreter={interpreter?.node}
@@ -552,6 +556,7 @@ function SceneGraphics({
   pipShown,
   insets,
   goal,
+  compactGoal = false,
   heat,
   hideRestricted,
   interpreter,
@@ -564,6 +569,7 @@ function SceneGraphics({
   pipShown: boolean;
   insets?: { top?: string; bottom?: string };
   goal: StreamGoal | null;
+  compactGoal?: boolean;
   heat: StreamHeat | null;
   hideRestricted: boolean;
   /** A sign-language interpreter's picture: in the bottom-right stack, over cards too. */
@@ -661,7 +667,12 @@ function SceneGraphics({
             {(goalUp || heatUp) && (
               <div className="flex max-w-full flex-wrap items-center justify-center gap-[calc(var(--g-m)/2)]">
                 {/* A new goal, or this one reached, enters afresh. */}
-                {goalUp && <GoalBar key={`${goalUp.id}:${goalUp.reachedAt ? "reached" : "going"}`} goal={goalUp} fontClass={fontClass} />}
+                {goalUp &&
+                  (compactGoal ? (
+                    <GoalPill key={`${goalUp.id}:${goalUp.reachedAt ? "reached" : "going"}`} goal={goalUp} fontClass={fontClass} />
+                  ) : (
+                    <GoalBar key={`${goalUp.id}:${goalUp.reachedAt ? "reached" : "going"}`} goal={goalUp} fontClass={fontClass} />
+                  ))}
                 {heatUp && <HeatMeter heat={heatUp} />}
               </div>
             )}
@@ -1132,6 +1143,48 @@ function GoalBar({ goal, fontClass }: { goal: StreamGoal; fontClass: string }) {
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The goal on a viewer's phone: a small pill (a ring for how far it's got, and the amount) that opens into the
+ * full bar on a tap and folds itself away again after a few seconds. Reaching the goal opens it by itself.
+ */
+function GoalPill({ goal, fontClass }: { goal: StreamGoal; fontClass: string }) {
+  const reached = Boolean(goal.reachedAt);
+  const [open, setOpen] = useState(reached);
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => setOpen(false), 6000);
+    return () => clearTimeout(t);
+  }, [open]);
+  const share = Math.min(1, goal.progress / goal.target);
+  if (open) {
+    return (
+      <button type="button" aria-label="Fold the goal away" onClick={() => setOpen(false)} className="pointer-events-auto block w-[min(100%,28em)] text-left">
+        <GoalBar goal={goal} fontClass={fontClass} />
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      aria-label={`Goal: ${goal.title}, ${goalAmount(goal.kind, goal.progress)} of ${goalAmount(goal.kind, goal.target)}`}
+      className="pointer-events-auto flex items-center gap-[0.5em] rounded-full bg-black/60 py-[0.3em] pr-[0.8em] pl-[0.35em] text-[12px] text-white backdrop-blur-sm motion-safe:animate-[graphic-in-down_420ms_var(--ease-spring)_both]"
+    >
+      <span
+        aria-hidden
+        className="grid size-[1.9em] place-items-center rounded-full"
+        style={{ background: `conic-gradient(var(--g-fill) ${share * 360}deg, rgba(255,255,255,0.18) 0)` }}
+      >
+        <span className="size-[1.35em] rounded-full bg-black/80" />
+      </span>
+      <span className="font-mono font-bold tabular-nums">
+        {goalAmount(goal.kind, goal.progress)}
+        <span className="font-medium text-white/55">/{goalAmount(goal.kind, goal.target)}</span>
+      </span>
+    </button>
   );
 }
 

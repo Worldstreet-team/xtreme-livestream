@@ -2738,6 +2738,7 @@ export default function StreamPage({
             pipClassName="top-[132px] right-3"
             guests={others}
             goal={opponent ? null : goal}
+            compactGoal
             heat={heat}
             brand={brand}
             hideRestricted={restrictedRegion !== false}
