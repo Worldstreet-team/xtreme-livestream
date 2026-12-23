@@ -24,7 +24,8 @@ import { cn } from "@/lib/utils";
  * after a deliberate scroll up, and always at the top.
  */
 
-const ROUTES = ["/explore", "/browse", "/messages"];
+// Not on Home: Figma's touch Home opens straight on the feature card, with no row of faces above it.
+const ROUTES = ["/browse", "/messages"];
 const REFRESH_MS = 30_000;
 const MAX_RINGS = 30;
 /** Only the rings a phone shows at once take part in the entrance. */

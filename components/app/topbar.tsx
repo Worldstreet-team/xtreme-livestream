@@ -160,20 +160,6 @@ export function TopBar({
         <span className="contents md:hidden">
           <PlatformSwitcher current="xtream" variant="bar" />
         </span>
-        {/* The landing's two-line menu mark, not your photo (owner, 2026-09-28);
-            the live and unread dots ride on it. */}
-        <button
-          type="button"
-          onClick={onMenu}
-          data-tour="account-menu"
-          aria-label={user ? (unreadThreads ? `Open your menu, ${unreadThreads} unread conversations` : "Open your menu") : "Open menu"}
-          className="press group relative -ml-1 flex size-10 shrink-0 items-center justify-center rounded-full text-foreground md:hidden"
-        >
-          <MenuBars />
-          {user?.isLive && <span className="absolute right-1 bottom-1.5 size-2.5 rounded-full bg-chili ring-2 ring-background" />}
-          {/* Messages live in the drawer on a phone, so the way in says when something's waiting. */}
-          {user && unreadThreads > 0 && <span aria-hidden className="absolute top-1.5 right-1 size-2.5 rounded-full bg-chili ring-2 ring-background" />}
-        </button>
         {rail && (
           <Tip label={rail.collapsed ? "Expand the sidebar" : "Collapse the sidebar"} side="bottom">
             <button
@@ -302,15 +288,39 @@ export function TopBar({
           </div>
         )}
         {/* The orb alone until there's room for its word (xl). */}
-        <VividLauncher variant="orb" className="xl:hidden" />
+        <VividLauncher variant="orb" className="max-md:hidden xl:hidden" />
         <VividLauncher variant="pill" className="hidden xl:flex" />
         {user && (
-          <div className={cn(ICON_BTN, "[&>button]:size-9 [&>button]:justify-center [&>button]:rounded-full [&>button]:px-0 [&>button]:py-0")}>
+          <div className={cn(ICON_BTN, "max-md:hidden [&>button]:size-9 [&>button]:justify-center [&>button]:rounded-full [&>button]:px-0 [&>button]:py-0")}>
             <NotificationsBell collapsed />
           </div>
         )}
         {/* 36px on phones like the other round buttons, with a 44px tap area (the pseudo-element). */}
-        <PlatformDots current="xtream" className="text-foreground max-md:relative max-md:size-9 max-md:after:absolute max-md:after:-inset-1 max-md:after:content-['']" />
+        <PlatformDots current="xtream" className="text-foreground max-md:hidden" />
+        {/* Phones, as Figma's touch screens draw the bar: the brand on the left; search and you on the right.
+            The bell, Vivid and the platform dots wait in the menu your picture opens (the dock's round
+            button already switches platforms). */}
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          aria-label="Search"
+          className="press relative flex size-9 shrink-0 items-center justify-center rounded-full text-foreground after:absolute after:-inset-1 after:content-[''] md:hidden"
+        >
+          <MagnifyingGlass size={21} />
+        </button>
+        {user && (
+          <button
+            type="button"
+            onClick={onMenu}
+            data-tour="account-menu"
+            aria-label={unreadThreads ? `Open your menu, ${unreadThreads} unread conversations` : "Open your menu"}
+            className="press relative shrink-0 rounded-full after:absolute after:-inset-1 after:content-[''] md:hidden"
+          >
+            <UserAvatar src={user.avatar} name={user.displayName || user.username} size={36} className="size-9 ring-1 ring-tint/[0.1]" />
+            {user.isLive && <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full bg-chili ring-2 ring-background" />}
+            {unreadThreads > 0 && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-chili ring-2 ring-background" />}
+          </button>
+        )}
         {user ? (
           <Tip label="Your channel" side="bottom">
             <Link href={`/c/${user.username}`} data-vivid-own-channel aria-label={`Your channel, ${user.displayName || user.username}`} className="hidden shrink-0 md:block">
@@ -320,6 +330,7 @@ export function TopBar({
         ) : isLoading ? (
           <div className="size-11 animate-pulse rounded-full bg-tint/10 md:size-[34px]" />
         ) : (
+          <>
           <Tip label="Sign in" side="bottom">
             <a
               href={SIGN_IN_URL}
@@ -330,6 +341,15 @@ export function TopBar({
               <span className="hidden xl:inline">Sign in</span>
             </a>
           </Tip>
+          <button
+            type="button"
+            onClick={onMenu}
+            aria-label="Open menu"
+            className="press group relative -mr-1 flex size-10 shrink-0 items-center justify-center rounded-full text-foreground md:hidden"
+          >
+            <MenuBars />
+          </button>
+          </>
         )}
       </div>
     </header>

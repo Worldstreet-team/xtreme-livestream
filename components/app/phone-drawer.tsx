@@ -16,7 +16,10 @@ import {
   X,
   SealCheck,
   SquaresFour,
+  PlayCircle,
 } from "@/components/icons";
+import { NotificationsBell } from "@/components/app/notifications-bell";
+import { VividLauncher } from "@/components/vivid/vivid-voice-control";
 import { PlatformSwitcherPanel } from "@/ws/nav/platform-switcher";
 import { useAuth } from "@/lib/auth-context";
 import { useUnreadThreads } from "@/lib/messaging";
@@ -121,6 +124,8 @@ export function PhoneDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
         // Channel and dashboard are one place now (owner, 2026-09-24).
         { label: "Your channel", href: "/dashboard", icon: ChartDonut },
         { label: "Following", href: "/following", icon: HeartStraight },
+        // The dock holds Home, Browse and Following (Figma's three tabs), so the feed and your threads are here.
+        { label: "Live feed", href: "/feed", icon: PlayCircle },
         // The tab bar holds the four places to go, so on a phone this row is
         // the way into your threads.
         { label: "Messages", href: "/messages", icon: ChatCircleDots, count: unreadThreads },
@@ -128,7 +133,7 @@ export function PhoneDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
         { label: "Rewards", href: "/rewards", icon: Diamond },
         { label: "Settings", href: "/settings", icon: Faders },
       ]
-    : [];
+    : [{ label: "Live feed", href: "/feed", icon: PlayCircle }];
 
   return (
     <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -169,7 +174,17 @@ export function PhoneDrawer({ open, onOpenChange }: { open: boolean; onOpenChang
               <X size={16} weight="bold" />
             </button>
           </div>
-        ) : (
+        ) : null}
+        {/* On a phone the top bar keeps only search and you: the bell and Vivid are here. */}
+        {user && (
+          <div className="flex items-center gap-2 px-4 pb-3 [&_button]:shrink-0">
+            <span className="flex size-10 items-center justify-center rounded-full bg-tint/[0.06] [&>button]:size-10 [&>button]:justify-center [&>button]:rounded-full [&>button]:px-0 [&>button]:py-0">
+              <NotificationsBell collapsed onNavigate={close} />
+            </span>
+            <VividLauncher variant="pill" />
+          </div>
+        )}
+        {user ? null : (
           <div className="px-5 pt-5 pb-4">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2.5">

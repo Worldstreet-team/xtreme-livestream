@@ -405,7 +405,11 @@ export default function ExplorePage() {
         {chipRow && (
           <div
             style={{ top: chromeH }}
-            className={cn("sticky z-20 -mx-4 bg-background px-4 py-2 md:-mx-6 md:px-6", filtered ? "mb-6" : "mb-3")}
+            className={cn(
+              "sticky z-20 -mx-4 bg-background px-4 py-2 md:-mx-6 md:px-6",
+              // Phones keep them for a search or a picked category only: Figma's touch Home has no chips.
+              filtered ? "mb-6" : "mb-3 max-md:hidden"
+            )}
           >
             {chipRow}
           </div>
