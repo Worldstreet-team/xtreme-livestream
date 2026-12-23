@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Gift, Lightning, Trophy, ArrowSquareOut, ShareNetwork } from "@/components/icons";
 import { filterGifts, formatClock, giftFilterLine, hostShare, inMultiplierWindow, isBattleActive, secondsLeft, sideOf, teamName, type BattleView } from "@/lib/battles";
 import { useNow } from "@/lib/use-now";
@@ -280,10 +280,10 @@ export function BattleStage({
 }) {
   const now = useNow(battle.status === "live" || battle.status === "ended");
   const films = useBattleFilms();
-  // Each film plays once, from the moment its mark first shows here (not for a viewer arriving mid-result).
-  const [vsOn, setVsOn] = useState(false);
-  const [winOn, setWinOn] = useState(false);
-  const played = useRef<{ vs?: string; win?: string }>({});
+  // Each film plays once per battle, in the few seconds after its moment (not for a viewer arriving later):
+  // the battle whose film has finished here is remembered, so it doesn't start again.
+  const [vsDone, setVsDone] = useState<string | null>(null);
+  const [winDone, setWinDone] = useState<string | null>(null);
   const mine = sideOf(battle, streamId) ?? "host";
   const me = mine === "host" ? battle.host : battle.challenger;
   const them = mine === "host" ? battle.challenger : battle.host;
@@ -292,19 +292,11 @@ export function BattleStage({
   const ended = battle.status === "ended";
   const stamp = (side: typeof me) => (!battle.winnerId ? "draw" : battle.winnerId === side.userId ? "win" : "lose");
   const endedAt = battle.endsAt ? Date.parse(battle.endsAt) : NaN;
-  const justEnded = ended && !(now - endedAt > 4000);
-  useEffect(() => {
-    if (starting && films.vs && played.current.vs !== battle.id) {
-      played.current.vs = battle.id;
-      setVsOn(true);
-    }
-  }, [starting, films.vs, battle.id]);
-  useEffect(() => {
-    if (justEnded && battle.winnerId && films.win && played.current.win !== battle.id) {
-      played.current.win = battle.id;
-      setWinOn(true);
-    }
-  }, [justEnded, battle.winnerId, films.win, battle.id]);
+  // A film's whole window: its longest run plus the time it may take to start on phone data.
+  const FILM_WINDOW = 8000;
+  const vsOn = Boolean(films.vs) && vsDone !== battle.id && battle.status === "live" && sinceStart >= 0 && sinceStart < FILM_WINDOW;
+  const winOn =
+    Boolean(films.win) && winDone !== battle.id && ended && Boolean(battle.winnerId) && !(now - endedAt > FILM_WINDOW);
   if (!starting && !ended && !vsOn) return null;
   return (
     <div
@@ -314,7 +306,7 @@ export function BattleStage({
     >
       {vsOn && films.vs && (
         <div className="absolute inset-0">
-          <GiftFilm clip={{ ...films.vs, placement: "full" }} sound={sound} onEnd={() => setVsOn(false)} />
+          <GiftFilm clip={{ ...films.vs, placement: "full" }} sound={sound} onEnd={() => setVsDone(battle.id)} />
         </div>
       )}
       {starting && (
@@ -333,7 +325,7 @@ export function BattleStage({
             <div key={side.userId} className="relative flex flex-1 items-center justify-center overflow-hidden">
               {kind === "win" && winOn && films.win && (
                 <div className="absolute inset-0">
-                  <GiftFilm clip={{ ...films.win, placement: "full" }} sound={sound} onEnd={() => setWinOn(false)} />
+                  <GiftFilm clip={{ ...films.win, placement: "full" }} sound={sound} onEnd={() => setWinDone(battle.id)} />
                 </div>
               )}
               <span
