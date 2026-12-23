@@ -5,10 +5,10 @@
  *
  * Amounts are USD cents, charged to the central dollar wallet; the API
  * accepts anything from 50Â¢ to $10,000 and these are the named steps on the
- * way up. Each gift has an animated face: Google's Noto animated emoji,
- * served as looping WebP, so the picker reads like a sticker keyboard
- * rather than a row of static boxes. The plain emoji is the fallback for
- * chat text and for anywhere the image can't load.
+ * way up. Each gift wears Xtream's own icon (public/gifts/icons, see
+ * giftArtUrl); `art` is the Noto codepoint it was first drawn from, kept as
+ * the key. The plain emoji is the fallback for chat text and for anywhere
+ * the image can't load.
  */
 
 export interface GiftDef {
@@ -60,10 +60,14 @@ export const REQUEST_GIFT: GiftDef = { id: "request", name: "Request", emoji: "ð
 export const GIFT_MIN_MINOR = 50;
 export const GIFT_MAX_MINOR = 1_000_000;
 
-/** Looping animated WebP of a gift's face, from Google's Noto set. Only the
- *  512px cut is published, so every size draws from it. */
+/**
+ * A gift's face. Every gift has Xtream's own icon (public/gifts/icons, made for the platform in one scarlet and
+ * gold set, so the gifts aren't the emoji everyone knows); an art path no gift owns still draws from Google's
+ * Noto set, so nothing breaks.
+ */
 export function giftArtUrl(art: string) {
-  return `https://fonts.gstatic.com/s/e/notoemoji/latest/${art}/512.webp`;
+  const own = [...GIFT_CATALOG, SHOUT_GIFT, REQUEST_GIFT].find((g) => g.art === art);
+  return own ? `/gifts/icons/${own.id}.webp` : `https://fonts.gstatic.com/s/e/notoemoji/latest/${art}/512.webp`;
 }
 
 /** The catalog entry behind an emoji seen in a chat payload, if any. */
