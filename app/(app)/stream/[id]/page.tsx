@@ -2747,7 +2747,7 @@ export default function StreamPage({
         {/* Light falls off at the bottom, so the chat lane reads on any picture. */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[56dvh] bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
         {/* Gift banners ride above the chat lane, not over it. */}
-        <GiftOverlay onReady={handleGiftOverlayReady} laneBottom="calc(34dvh + 96px + env(safe-area-inset-bottom))" films={pictureMode === "auto"} />
+        <GiftOverlay onReady={handleGiftOverlayReady} laneBottom="calc(34dvh + 96px + env(safe-area-inset-bottom))" films={pictureMode === "auto"} sound={muted || viewerView ? 0 : volume} />
         <FloatingHearts onReady={handleHeartsReady} />
 
         {/* Status overlays */}
@@ -3514,7 +3514,7 @@ export default function StreamPage({
 
             {/* Gift spectacle layer */}
             {/* Banners ride above the chat lane on the lower left, as on TikTok, not under it. */}
-            <GiftOverlay onReady={handleGiftOverlayReady} laneBottom={chatOverVideo ? "50%" : "88px"} films={pictureMode === "auto"} />
+            <GiftOverlay onReady={handleGiftOverlayReady} laneBottom={chatOverVideo ? "50%" : "88px"} films={pictureMode === "auto"} sound={muted || viewerView ? 0 : volume} />
 
             {/* The battle scoreboard, while a battle is on or just ended. */}
             {battle && (isBattleActive(battle) || battle.status === "ended") && (

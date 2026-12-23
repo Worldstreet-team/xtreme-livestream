@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "clips": {
+    "lion": { "src": "/gifts/clips/lion.mp4", "poster": "/gifts/clips/lion.jpg", "placement": "lower", "maxMs": 6800 }
+  }
+}

@@ -60,10 +60,14 @@ export function readClipManifest(raw: unknown): GiftClips {
 
 let loading: Promise<GiftClips> | null = null;
 
-/** The manifest, fetched once a session; an empty set when there is none (a 404) or it can't be read. */
+/**
+ * The manifest, fetched once a session; an empty set when there is none (a 404) or it can't be read. It is checked
+ * with the server each session ("no-cache": an unchanged one comes back as a tiny 304), never taken from a stale
+ * copy, so a film added later reaches viewers who have been here before.
+ */
 export function loadGiftClips(url = GIFT_CLIPS_MANIFEST): Promise<GiftClips> {
   if (!loading) {
-    loading = fetch(url, { cache: "force-cache" })
+    loading = fetch(url, { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
       .then(readClipManifest)
       .catch(() => ({}));

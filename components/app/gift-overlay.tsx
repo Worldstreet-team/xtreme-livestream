@@ -67,12 +67,15 @@ export function GiftOverlay({
   onReady,
   laneBottom = "64px",
   films = true,
+  sound = 0,
 }: {
   onReady: (handle: GiftOverlayHandle) => void;
   /** Where the banner lane starts, from the bottom — phones lift it above the chat. */
   laneBottom?: string;
   /** Big gifts may play their films (off on the data saver and radio pictures); the drawn scenes play either way. */
   films?: boolean;
+  /** The room's own volume, 0 when it's muted: a film's sound plays at it, so a muted room stays silent. */
+  sound?: number;
 }) {
   const reduced = useSyncExternalStore(subscribeReduced, reducedNow, () => false);
   const reducedRef = useRef(reduced);
@@ -249,7 +252,7 @@ export function GiftOverlay({
 
   return (
     <div className="gs-layer pointer-events-none absolute inset-0 z-20 overflow-hidden">
-      {scene && (film ? <GiftFilm key={`film-${scene.id}`} clip={film} onEnd={filmEnded} /> : <GiftScene key={scene.id} scene={scene} />)}
+      {scene && (film ? <GiftFilm key={`film-${scene.id}`} clip={film} sound={sound} onEnd={filmEnded} /> : <GiftScene key={scene.id} scene={scene} />)}
       {floats.map((p) => (
         <GiftFloat key={p.id} piece={p} />
       ))}

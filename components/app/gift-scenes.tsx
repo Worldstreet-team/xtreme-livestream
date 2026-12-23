@@ -387,8 +387,10 @@ export function GiftFloat({ piece }: { piece: FloatPiece }) {
  * (the room's sound is the host's). Reports back once: `ok` when it played to its end, not `ok` when it couldn't
  * start (the file is missing, the network is slow), so the overlay can draw the gift's scene instead.
  */
-export function GiftFilm({ clip, onEnd }: { clip: GiftClip; onEnd: (ok: boolean) => void }) {
+export function GiftFilm({ clip, sound = 0, onEnd }: { clip: GiftClip; sound?: number; onEnd: (ok: boolean) => void }) {
   const [leaving, setLeaving] = useState(false);
+  const video = useRef<HTMLVideoElement | null>(null);
+  const soundRef = useRef(sound);
   const started = useRef(false);
   const done = useRef(false);
   const finish = useCallback(
@@ -408,9 +410,23 @@ export function GiftFilm({ clip, onEnd }: { clip: GiftClip; onEnd: (ok: boolean)
     }, 1500);
     return () => clearTimeout(t);
   }, [finish]);
+  // It starts muted, which every browser lets play by itself, then takes the room's sound once it's running.
+  // A browser that won't allow sound here pauses it: then it plays on silently rather than stopping.
+  const applySound = useCallback(() => {
+    const el = video.current;
+    if (!el || !started.current) return;
+    const v = Math.max(0, Math.min(1, soundRef.current));
+    el.volume = v || 1;
+    el.muted = !v;
+  }, []);
+  useEffect(() => {
+    soundRef.current = sound;
+    applySound();
+  }, [sound, applySound]);
   return (
     <div className={cn("gs-film", clip.placement === "full" && "full", leaving && "leaving")}>
       <video
+        ref={video}
         src={clip.src}
         poster={clip.poster}
         muted
@@ -420,7 +436,16 @@ export function GiftFilm({ clip, onEnd }: { clip: GiftClip; onEnd: (ok: boolean)
         aria-hidden
         tabIndex={-1}
         onPlaying={() => {
+          if (started.current) return;
           started.current = true;
+          applySound();
+        }}
+        onPause={(e) => {
+          // Paused by the browser for its sound, not by its end: on it goes, silent.
+          const el = e.currentTarget;
+          if (el.ended || el.muted) return;
+          el.muted = true;
+          void el.play().catch(() => finish(true));
         }}
         onEnded={() => finish(true)}
         onError={() => finish(started.current)}
