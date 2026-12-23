@@ -21,7 +21,7 @@
  * the clip may hold the picture at most (the default 8s), in case it never reports its end.
  */
 
-import { MOTION_GIFTS, giftMotionSrc } from "@/lib/gifts";
+import { MOTION_GIFTS, giftMotionSrc, giftSoundUrl } from "@/lib/gifts";
 
 export const GIFT_CLIPS_MANIFEST = "/gifts/clips/manifest.json";
 
@@ -90,38 +90,42 @@ export function savesData(): boolean {
 
 const warmed = new Set<string>();
 
-/** On Wi-Fi or a cable (the browser says so): the films themselves may come down ahead. Not on phone data, or unknown. */
-export function unmetered(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const c = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection;
-  return Boolean(c && !c.saveData && (c.type === "wifi" || c.type === "ethernet"));
+/**
+ * How much may come down ahead, from what the browser says about the connection. The art is light enough for phone
+ * data now (a film about 400KB, a small gift's loop under 110KB), so 4G and Wi-Fi take all of it; 3G only the small
+ * gifts; 2G nothing ahead (each still comes down when its gift is sent). Browsers that don't say (Safari) count as
+ * fast.
+ */
+export function warmth(): "all" | "small" | "none" {
+  if (typeof navigator === "undefined") return "none";
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (c?.saveData) return "none";
+  const t = c?.effectiveType;
+  if (t === "slow-2g" || t === "2g") return "none";
+  return t === "3g" ? "small" : "all";
 }
 
 /**
- * Warms the cache while the page is idle: the posters always (a few KB each), the films only on an unmetered
- * connection, so a gift's film starts the moment it's sent there. On phone data a film comes down only when its
- * gift is sent (they're fast-start MP4s), and the drawn scene covers it if it can't start in time. Low priority,
- * once per file per session; nothing when the viewer saves data.
+ * Warms the cache while the page is idle, so a gift starts the moment it's sent: the posters, the small gifts'
+ * 3D loops and sounds, and the films, as much as warmth() allows. Low priority, once per file per session; a film
+ * that isn't warm still starts quickly (fast-start MP4), and the drawn scene covers it if it can't.
  */
 export function warmGiftClips(clips: GiftClips) {
-  if (savesData()) return;
-  const films = unmetered();
+  const level = warmth();
+  if (level === "none") return;
+  const get = (src: string | null | undefined) => {
+    if (!src || warmed.has(src)) return;
+    warmed.add(src);
+    void fetch(src, { priority: "low" } as RequestInit).catch(() => warmed.delete(src));
+  };
   const run = () => {
-    for (const clip of Object.values(clips)) {
-      for (const src of [clip.poster, films ? clip.src : undefined]) {
-        if (!src || warmed.has(src)) continue;
-        warmed.add(src);
-        void fetch(src, { priority: "low" } as RequestInit).catch(() => warmed.delete(src));
-      }
+    for (const id of MOTION_GIFTS) {
+      get(giftMotionSrc(id));
+      get(giftSoundUrl(id));
     }
-    // The small gifts' 3D loops too (a few hundred KB in all), so the first one sent doesn't start blank.
-    if (films) {
-      for (const id of MOTION_GIFTS) {
-        const src = giftMotionSrc(id);
-        if (!src || warmed.has(src)) continue;
-        warmed.add(src);
-        void fetch(src, { priority: "low" } as RequestInit).catch(() => warmed.delete(src));
-      }
+    for (const clip of Object.values(clips)) {
+      get(clip.poster);
+      if (level === "all") get(clip.src);
     }
   };
   const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;

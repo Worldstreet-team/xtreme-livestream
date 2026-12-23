@@ -405,11 +405,26 @@ export function GiftFloat({ piece }: { piece: FloatPiece }) {
 }
 
 /**
- * A big gift's film (lib/gift-clips.ts): the clip rising into the lower picture, fading into it at the top, muted
+ * A big gift's film (lib/gift-clips.ts): the clip rising into the lower picture and melting into it at the top,
+ * then melting away over its last moments while it still moves (not a frozen last frame), muted
  * (the room's sound is the host's). Reports back once: `ok` when it played to its end, not `ok` when it couldn't
  * start (the file is missing, the network is slow), so the overlay can draw the gift's scene instead.
  */
-export function GiftFilm({ clip, sound = 0, onEnd }: { clip: GiftClip; sound?: number; onEnd: (ok: boolean) => void }) {
+/** As long as gs-film-out in gift-scenes.css. */
+const FILM_OUT_MS = 700;
+
+export function GiftFilm({
+  clip,
+  sound = 0,
+  area,
+  onEnd,
+}: {
+  clip: GiftClip;
+  sound?: number;
+  /** A band's film box (GiftOverlay's filmArea), in place of the lower picture. */
+  area?: { top: string; height: string };
+  onEnd: (ok: boolean) => void;
+}) {
   const [leaving, setLeaving] = useState(false);
   const video = useRef<HTMLVideoElement | null>(null);
   const soundRef = useRef(sound);
@@ -421,7 +436,7 @@ export function GiftFilm({ clip, sound = 0, onEnd }: { clip: GiftClip; sound?: n
       done.current = true;
       if (!ok) return onEnd(false);
       setLeaving(true);
-      setTimeout(() => onEnd(true), 320);
+      setTimeout(() => onEnd(true), FILM_OUT_MS);
     },
     [onEnd],
   );
@@ -447,7 +462,10 @@ export function GiftFilm({ clip, sound = 0, onEnd }: { clip: GiftClip; sound?: n
     applySound();
   }, [sound, applySound]);
   return (
-    <div className={cn("gs-film", clip.placement === "full" && "full", leaving && "leaving")}>
+    <div
+      className={cn("gs-film", clip.placement === "full" && "full", area && clip.placement !== "full" && "in-band", leaving && "leaving")}
+      style={area && clip.placement !== "full" ? { top: area.top, height: area.height, bottom: "auto" } : undefined}
+    >
       <video
         ref={video}
         src={clip.src}
@@ -469,6 +487,10 @@ export function GiftFilm({ clip, sound = 0, onEnd }: { clip: GiftClip; sound?: n
           if (el.ended || el.muted) return;
           el.muted = true;
           void el.play().catch(() => finish(true));
+        }}
+        onTimeUpdate={(e) => {
+          const el = e.currentTarget;
+          if (el.duration && el.duration - el.currentTime < FILM_OUT_MS / 1000) finish(true);
         }}
         onEnded={() => finish(true)}
         onError={() => finish(started.current)}
