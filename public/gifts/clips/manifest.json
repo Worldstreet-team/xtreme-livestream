@@ -48,6 +48,12 @@
       "poster": "/gifts/clips/tsion-car.jpg",
       "placement": "lower",
       "maxMs": 6800
+    },
+    "island": {
+      "src": "/gifts/clips/island.mp4",
+      "poster": "/gifts/clips/island.jpg",
+      "placement": "lower",
+      "maxMs": 6800
     }
   }
 }
