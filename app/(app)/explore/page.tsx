@@ -472,13 +472,9 @@ function RowsHome({ home, loading, categories }: { home: HomePage | null; loadin
 
   return (
     <div className="space-y-7 md:space-y-10">
-      {/* Phones open on the live rings (the shell puts them under the top
-          bar — components/app/live-rings.tsx), then the chips and the feed —
-          no hero under 768 (owner, 2026-09-07). The stage is desktop-only;
-          the Wolf race lives on the rail. */}
-      <div className="hidden md:block">
-        <HomeStage leads={home.leads} rows={home.rows} />
-      </div>
+      {/* The stage on every width: Figma's touch Home opens on it too (its
+          compact form, under 768). The Wolf race lives on the rail. */}
+      <HomeStage leads={home.leads} rows={home.rows} />
 
       {/* Battles, live and booked, on every width: a tap opens the clash
           (a window on computers, a sheet on phones). Renders nothing when
@@ -510,7 +506,7 @@ function RowsHome({ home, loading, categories }: { home: HomePage | null; loadin
           box art, and the small rooms that deserve a first viewer, with the
           events after them. */}
       {feed.top.length > 0 && (
-        <Shelf id="live-now" title="Live now" rows={2} more={{ label: "All live channels", href: "/browse" }}>
+        <Shelf id="live-now" title="Live now" rows={2} phoneGrid={4} more={{ label: "All live channels", href: "/browse" }}>
           {feed.top.map((item, slot) => (
             <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: "live-now", slot }} />
           ))}
@@ -526,7 +522,7 @@ function RowsHome({ home, loading, categories }: { home: HomePage | null; loadin
       )}
 
       {feed.small.length > 0 && (
-        <Shelf id="small-rooms" title="Small rooms to discover">
+        <Shelf id="small-rooms" title="Small rooms to discover" phoneGrid={4}>
           {feed.small.map((item, slot) => (
             <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: "small-rooms", slot }} />
           ))}

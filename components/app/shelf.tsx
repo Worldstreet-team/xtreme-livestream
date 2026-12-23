@@ -94,6 +94,7 @@ export function Shelf({
   rows = 1,
   peek = false,
   more,
+  phoneGrid,
   children,
   className,
 }: {
@@ -118,6 +119,12 @@ export function Shelf({
   peek?: boolean;
   /** A quiet link at the header's end to the full list ("All live channels ›"). */
   more?: { label: string; href: string };
+  /**
+   * Phones show the first this-many as a two-across grid instead of a sliding
+   * row, as Figma's touch Home lays out Live now and Small rooms; "more" goes
+   * to the rest.
+   */
+  phoneGrid?: number;
   children: ReactNode;
   className?: string;
 }) {
@@ -156,12 +163,13 @@ export function Shelf({
 
   // On phones every shelf bleeds to the screen edge so the sliding row can
   // run under the page padding and the next card peeks in from the bezel.
-  const bleed = fullBleed || phone;
+  const grid = phone && !!phoneGrid;
+  const bleed = (fullBleed || phone) && !grid;
   const gap = phone ? PHONE_GAP : GAP;
   const across = phone ? PHONE_VISIBLE[size] : peek ? columns + 0.5 : columns;
   const whole = Math.ceil(across) - 1;
   const width = `calc((100% - ${gap * whole}px) / ${across})`;
-  const arrows = !phone && !(edge.start && edge.end);
+  const arrows = !phone && !grid && !(edge.start && edge.end);
   // Two rows only when there's more than one row's worth to show.
   const deep = !phone && rows === 2 && items.length > columns;
   const perPage = columns * 2;
@@ -212,9 +220,18 @@ export function Shelf({
         )}
       </div>
 
-      <div
-        ref={ref}
-        id={`shelf-row-${id}`}
+      {grid ? (
+        <div id={`shelf-row-${id}`} className="grid grid-cols-2" style={{ columnGap: PHONE_GAP, rowGap: 20 }}>
+          {items.slice(0, phoneGrid).map((child, i) => (
+            <div key={i} className="min-w-0">
+              {child}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div
+          ref={ref}
+          id={`shelf-row-${id}`}
         onScroll={readEdges}
         // Desktop: the row reaches past the page's padding to the panel's
         // edges, so cards slide out under the rails, not at the padding
@@ -237,7 +254,8 @@ export function Shelf({
                 {child}
               </div>
             ))}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

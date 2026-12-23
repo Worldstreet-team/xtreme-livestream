@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Broadcast, Clock, Play, SealCheck } from "@/components/icons";
+import { ArrowRight, Broadcast, CaretLeft, CaretRight, Clock, Play, SealCheck } from "@/components/icons";
 import { formatNumber } from "@/lib/categories";
 import { formatStartsIn, LEAD_LABEL, type HomeLead, type HomeRow, type LeadReason, type RowItem } from "@/lib/discovery";
 import { HERO_PROMOS, type HeroPromo } from "@/lib/ecosystem";
@@ -21,8 +21,8 @@ import { RemindButton } from "@/components/app/upcoming-card";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
 /**
- * The home's stage (desktop and tablet; phones open on rings, chips and
- * shelves), as the Figma handoff draws it ("01 / Viewer · Home"): one card,
+ * The home's stage, as the Figma handoff draws it (phones get its compact
+ * "Home · touch" form: the picture, then one line of who and Watch live) ("01 / Viewer · Home"): one card,
  * split. On the left the room itself, playing muted, with LIVE and who's
  * watching on it and a scarlet edge where it meets the words; on the right
  * "On now", the title, who's streaming, one way in (Watch live), and the
@@ -139,11 +139,60 @@ export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] 
           <Media slide={current} centre />
         </div>
         <Corner slide={current} />
-        {/* Where the picture meets the words: the brand's edge. */}
-        <span aria-hidden className="absolute inset-y-0 right-0 hidden w-[3px] bg-chili lg:block" />
+        {/* Phones: "On now" and the arrows sit on the picture, as Figma's touch Home draws them. */}
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between md:hidden">
+          <span className="rounded-full bg-black/55 px-2.5 py-1 text-white backdrop-blur-sm [&>span]:text-[12px]">
+            <Eyebrow slide={current} />
+          </span>
+          {n > 1 && (
+            <span className="pointer-events-auto flex gap-1.5">
+              {([-1, 1] as const).map((dir) => (
+                <button
+                  key={dir}
+                  type="button"
+                  aria-label={dir < 0 ? "Previous" : "Next"}
+                  onClick={() => {
+                    setTouched(true);
+                    go(dir);
+                  }}
+                  className="press grid size-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm"
+                >
+                  {dir < 0 ? <CaretLeft size={16} weight="bold" /> : <CaretRight size={16} weight="bold" />}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+        {/* Where the picture meets the words: the brand's edge (under it on phones and tablets, beside it on computers). */}
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-chili lg:inset-x-auto lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[3px]" />
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-5 p-5 lg:p-7">
+      {/* Phones: who, the title, and the one way in. */}
+      <div key={`m-${current.key}`} className="animate-fade-in flex items-center gap-3 p-3.5 md:hidden">
+        <div className="min-w-0 flex-1">
+          {current.kind === "promo" ? (
+            <Eyebrow slide={current} />
+          ) : (
+            <Link href={`/c/${current.item.streamerId.username}`} className="flex min-w-0 items-center gap-2 text-[13px]">
+              <UserAvatar
+                src={current.item.streamerId.avatar}
+                name={current.item.streamerId.displayName || current.item.streamerId.username}
+                size={22}
+              />
+              <span className="truncate font-semibold text-foreground">{current.item.streamerId.displayName || current.item.streamerId.username}</span>
+              <span className="shrink-0 truncate text-muted-foreground">· {current.item.category}</span>
+            </Link>
+          )}
+          <h2 className="mt-1.5 line-clamp-1 text-[17px] leading-tight font-bold tracking-[-0.01em] text-foreground">
+            {current.kind === "promo" ? current.promo.title : current.item.title}
+          </h2>
+        </div>
+        <div className="shrink-0">
+          <Action slide={current} />
+        </div>
+      </div>
+
+      <div className="hidden min-w-0 flex-1 flex-col justify-between gap-5 p-5 md:flex lg:p-7">
         <div key={current.key} className="animate-fade-in min-w-0">
           <Eyebrow slide={current} />
           <h2 className="mt-3 line-clamp-2 text-[clamp(1.5rem,2.2vw,2rem)] leading-[1.12] font-bold tracking-[-0.02em] text-balance text-foreground">
