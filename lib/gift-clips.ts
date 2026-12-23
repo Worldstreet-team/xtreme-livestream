@@ -88,17 +88,29 @@ export function savesData(): boolean {
 
 const warmed = new Set<string>();
 
+/** On Wi-Fi or a cable (the browser says so): the films themselves may come down ahead. Not on phone data, or unknown. */
+export function unmetered(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const c = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection;
+  return Boolean(c && !c.saveData && (c.type === "wifi" || c.type === "ethernet"));
+}
+
 /**
- * Fetches the clips into the browser's cache while the page is idle, so a gift's film starts the moment it's sent.
- * Low priority, once per clip per session; skipped when the viewer saves data.
+ * Warms the cache while the page is idle: the posters always (a few KB each), the films only on an unmetered
+ * connection, so a gift's film starts the moment it's sent there. On phone data a film comes down only when its
+ * gift is sent (they're fast-start MP4s), and the drawn scene covers it if it can't start in time. Low priority,
+ * once per file per session; nothing when the viewer saves data.
  */
 export function warmGiftClips(clips: GiftClips) {
   if (savesData()) return;
+  const films = unmetered();
   const run = () => {
     for (const clip of Object.values(clips)) {
-      if (warmed.has(clip.src)) continue;
-      warmed.add(clip.src);
-      void fetch(clip.src, { priority: "low" } as RequestInit).catch(() => warmed.delete(clip.src));
+      for (const src of [clip.poster, films ? clip.src : undefined]) {
+        if (!src || warmed.has(src)) continue;
+        warmed.add(src);
+        void fetch(src, { priority: "low" } as RequestInit).catch(() => warmed.delete(src));
+      }
     }
   };
   const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;

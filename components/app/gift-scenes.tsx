@@ -403,11 +403,12 @@ export function GiftFilm({ clip, sound = 0, onEnd }: { clip: GiftClip; sound?: n
     },
     [onEnd],
   );
-  // Not playing within a beat: the scene goes on instead, so a gift is never a blank moment.
+  // Not playing within a beat: the scene goes on instead, so a gift is never a blank moment. On phone data the
+  // film comes down only now (lib/gift-clips.ts), so it gets a little longer to start than a warmed one would need.
   useEffect(() => {
     const t = setTimeout(() => {
       if (!started.current) finish(false);
-    }, 1500);
+    }, 2500);
     return () => clearTimeout(t);
   }, [finish]);
   // It starts muted, which every browser lets play by itself, then takes the room's sound once it's running.

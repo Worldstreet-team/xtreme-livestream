@@ -975,6 +975,20 @@
   height: 100%;
   object-fit: cover;
 }
+/* A wide picture (a computer's player, a landscape feed): the square film would be cropped to a strip, so it sits
+   whole as a square on the picture's foot instead, fading into the stream on every side. */
+@container (min-aspect-ratio: 5/4) {
+  .gs-film:not(.full) {
+    inset: auto auto 0 50%;
+    height: 78%;
+    aspect-ratio: 1;
+    translate: -50% 0;
+    mask-image:
+      linear-gradient(to bottom, transparent, #000 22%),
+      linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
+    mask-composite: intersect;
+  }
+}
 @keyframes gs-film-in {
   from {
     transform: translateY(6%);
