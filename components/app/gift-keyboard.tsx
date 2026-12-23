@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SHOUT_MAX_LENGTH, SHOUT_MIN_MINOR, SHOUT_TIERS } from "@xtreme/contracts";
-import { Check, Clock, X, PaperPlaneRight, Sword, Wallet } from "@/components/icons";
+import { Check, CheckCircle, Clock, WarningCircle, X, PaperPlaneRight, Sword, Wallet } from "@/components/icons";
 import { GIFT_CATALOG, GIFT_MAX_MINOR, GIFT_MIN_MINOR, REQUEST_GIFT, SHOUT_GIFT, centsToDollars, type GiftDef } from "@/lib/gifts";
 import type { RequestOrder, RequestsMenu } from "@/lib/requests";
 import { useBattleGifts } from "@/lib/battle-gifts";
@@ -35,6 +35,19 @@ const SEND =
  * over the chat for longer the more it costs — and, while the host is
  * taking them, Requests off their menu, refunded in full if they skip it.
  */
+/**
+ * Where a gift you sent stands, shown in the sheet as Figma's gift sheet draws it: pending (don't send it
+ * again), sent, or failed (try again). `sent` counts how many of a ×5 or ×10 went before one failed.
+ */
+export type GiftResult = {
+  status: "pending" | "sent" | "failed";
+  gift: GiftDef | null;
+  usdMinor: number;
+  count: number;
+  sent: number;
+  message?: string;
+};
+
 export function GiftKeyboard({
   open,
   onClose,
@@ -47,6 +60,9 @@ export function GiftKeyboard({
   requests,
   openTab = "gifts",
   openGift = null,
+  result = null,
+  hostName,
+  onResult,
 }: {
   open: boolean;
   onClose: () => void;
@@ -74,6 +90,12 @@ export function GiftKeyboard({
   openTab?: GiftTab;
   /** A gift to have picked, from the gift bar; `n` changes on each tap, so tapping the same gift again still picks it. */
   openGift?: { id: string; n: number } | null;
+  /** A gift on its way, delivered or failed: the sheet shows that in place of the grid. */
+  result?: GiftResult | null;
+  /** Who the gift is for, for the result's "5 Hearts for …" line. */
+  hostName?: string;
+  /** The result's button: back to the chat while it's pending, done once sent, or try again. */
+  onResult?: (action: "return" | "done" | "retry") => void;
 }) {
   const phone = usePhone();
   const [tab, setTab] = useState<GiftTab>(openTab);
@@ -509,6 +531,84 @@ export function GiftKeyboard({
     } else if (battleLine && valid && !(gift && counting.includes(gift.id))) {
       hint = <p className="px-4 pb-3 text-[11.5px] text-muted-foreground">This one goes to the host but won&apos;t move the battle score.</p>;
     }
+  }
+
+  // A gift on its way or just settled takes the sheet over (Figma's pending, sent and failed screens).
+  if (result && tab === "gifts") {
+    const what = result.gift
+      ? `${result.count > 1 ? `${result.count} ${result.gift.name}s` : `1 ${result.gift.name}`}`
+      : centsToDollars(result.usdMinor);
+    const total = result.usdMinor * result.count;
+    const line =
+      result.status === "pending"
+        ? "Waiting for confirmation. Please don't send your gift again."
+        : result.status === "sent"
+          ? "Your gift was delivered."
+          : result.message ?? "Your gift didn't go through. Check your connection and try again.";
+    body = (
+      <div className="flex flex-col items-center px-6 pt-6 pb-7 text-center" role="status" aria-live="polite">
+        <span
+          key={result.status}
+          className={cn(
+            "gift-result-art mb-4 flex size-28 items-center justify-center",
+            result.status === "pending" && "is-pending",
+            result.status === "sent" && "is-sent",
+            result.status === "failed" && "is-failed"
+          )}
+        >
+          {result.gift ? (
+            <GiftArt art={result.gift.art} emoji={result.gift.emoji} size={104} />
+          ) : (
+            <span className="font-money text-4xl font-bold text-value">{centsToDollars(result.usdMinor)}</span>
+          )}
+        </span>
+        <p
+          className={cn(
+            "flex items-center gap-1.5 text-[15px] font-semibold",
+            result.status === "sent" ? "text-foreground" : result.status === "failed" ? "text-chili-hi" : "text-value"
+          )}
+        >
+          {result.status === "pending" ? (
+            <Clock size={16} weight="bold" />
+          ) : result.status === "sent" ? (
+            <CheckCircle size={16} weight="fill" className="text-success" />
+          ) : (
+            <WarningCircle size={16} weight="fill" />
+          )}
+          {result.status === "pending" ? "Gift pending" : result.status === "sent" ? "Gift sent" : "Gift failed"}
+        </p>
+        <p className="mt-1 text-[13.5px] font-medium text-foreground/85">
+          {what}
+          {hostName ? ` for ${hostName}` : ""}
+        </p>
+        <p className="mt-1.5 max-w-[26ch] text-[12.5px] leading-snug text-muted-foreground">{line}</p>
+      </div>
+    );
+    footer = (
+      <div className="flex w-full flex-col gap-2.5">
+        <div className="flex items-baseline justify-between px-1 text-[12.5px] text-muted-foreground tabular-nums">
+          <span>
+            Total{" "}
+            <span className="text-muted-foreground/70">
+              {result.count} × {centsToDollars(result.usdMinor)}
+            </span>
+          </span>
+          <span className="font-money text-[15px] font-bold text-foreground">{centsToDollars(total)}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => onResult?.(result.status === "pending" ? "return" : result.status === "sent" ? "done" : "retry")}
+          className={cn(
+            SEND,
+            "w-full",
+            result.status !== "failed" && "!bg-none !bg-white/[0.08] !text-foreground !shadow-none"
+          )}
+        >
+          {result.status === "pending" ? "Return to chat" : result.status === "sent" ? "Done" : "Try again"}
+        </button>
+      </div>
+    );
+    hint = null;
   }
 
   const panel = (

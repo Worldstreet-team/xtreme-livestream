@@ -743,6 +743,21 @@ html.dark[data-platform="xtream"] {
   .animate-sheet-up, .animate-sheet-down, .animate-fade-in, .animate-fade-out, .animate-pop-in { animation-duration: 0.01s; }
 }
 
+/* The gift sheet's result (Figma's pending, sent and failed screens): the gift floats while it's on its way,
+   springs up when it lands, and shakes once if it failed. */
+@keyframes gift-float { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-6px) scale(1.03); } }
+@keyframes gift-land {
+  0% { opacity: 0; transform: translateY(18px) scale(0.6); }
+  60% { opacity: 1; transform: translateY(-8px) scale(1.12); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes gift-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.gift-result-art { filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.45)); }
+.gift-result-art.is-pending { animation: gift-float 1.6s ease-in-out infinite; opacity: 0.9; }
+.gift-result-art.is-sent { animation: gift-land 0.6s cubic-bezier(0.22, 1, 0.36, 1) both, gift-float 2.4s ease-in-out 0.6s infinite; }
+.gift-result-art.is-failed { animation: gift-shake 0.45s ease-in-out both; filter: grayscale(0.55) drop-shadow(0 10px 24px rgb(0 0 0 / 0.45)); }
+@media (prefers-reduced-motion: reduce) { .gift-result-art { animation: none !important; } }
+
 /* ---- the WorldStreet W, vendored from the socials app --------------- */
 /* The mark draws itself on a 5.2s cycle: stroke on, fill in, hold, fade.
    A brand ritual, not UI feedback, so it runs longer than any UI motion.

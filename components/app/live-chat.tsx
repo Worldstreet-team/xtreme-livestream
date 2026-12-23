@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { GIFT_MAX_MINOR, GIFT_MIN_MINOR, REQUEST_GIFT, centsToDollars, type GiftDef } from "@/lib/gifts";
-import { GiftKeyboard, type GiftTab } from "@/components/app/gift-keyboard";
+import { GiftKeyboard, type GiftResult, type GiftTab } from "@/components/app/gift-keyboard";
 import { GiftArt } from "@/components/app/gift-art";
 import { foldLines, giftUnit, isDrop, isShout, mentions, readFan, type ChatLine, type ChatMsg, type ChatPlatform, type FanStanding } from "@/components/app/chat/lines";
 import { ChatLane, LANE_LINES, type LaneEntry } from "@/components/app/chat/chat-lane";
@@ -209,6 +209,10 @@ export function LiveChat({
   const [shouts, setShouts] = useState<ChatMsg[]>([]);
   const [giftBusy, setGiftBusy] = useState(false);
   const [giftError, setGiftError] = useState<string | null>(null);
+  // Where the last gift stands, for the sheet's pending / sent / failed screens (Figma's gift sheet).
+  const [giftResult, setGiftResult] = useState<GiftResult | null>(null);
+  const giftSheetOpen = useRef(false);
+  giftSheetOpen.current = showGiftPanel;
   /** Spendable wallet balance in USD cents; null until loaded (or unavailable). */
   const [walletMinor, setWalletMinor] = useState<number | null>(null);
   const [walletLoading, setWalletLoading] = useState(false);
@@ -914,6 +918,8 @@ export function LiveChat({
     const total = gift ? Math.max(1, Math.min(10, Math.floor(count))) : 1;
     setGiftBusy(true);
     setGiftError(null);
+    const base = { gift, usdMinor: amountUsdMinor, count: total };
+    setGiftResult({ ...base, status: "pending", sent: 0 });
     let sent = 0;
     try {
       for (; sent < total; sent++) {
@@ -946,21 +952,37 @@ export function LiveChat({
         // Show the spend at once, then reconcile with the wallet service.
         setWalletMinor((prev) => (prev === null ? prev : Math.max(0, prev - amountUsdMinor)));
       }
-      setShowGiftPanel(false);
+      // Sent: the sheet says so (if you went back to the chat, the room's own animation already did).
+      setGiftResult(giftSheetOpen.current ? { ...base, status: "sent", sent } : null);
       loadWalletBalance();
     } catch (err) {
       const partly = sent > 0 ? `${sent} of ${total} sent. ` : "";
+      let message: string;
       if (err instanceof ApiError && err.status === 402) {
-        setGiftError(`${partly}Insufficient balance — top up your dollar wallet to send gifts.`);
+        message = `${partly}Not enough in your wallet — top up your dollar wallet and try again.`;
       } else if (err instanceof ApiError && err.status === 503) {
-        setGiftError(`${partly}Gifting isn't available right now. Try again later.`);
+        message = `${partly}Gifting isn't available right now. Try again later.`;
       } else {
-        setGiftError(`${partly}${err instanceof Error ? err.message : "Could not send the gift."}`);
+        message = `${partly}Your gift didn't go through. Check your connection and try again.`;
       }
+      // Failed: the sheet comes back with it, so a failure is never missed.
+      setGiftResult({ ...base, status: "failed", sent, message });
+      setShowGiftPanel(true);
       loadWalletBalance();
     } finally {
       setGiftBusy(false);
     }
+  };
+
+  // The result screen's button: back to the chat (still sending), done, or try again with what didn't go.
+  const onGiftResult = (action: "return" | "done" | "retry") => {
+    const r = giftResult;
+    if (action === "retry" && r) {
+      void sendGift({ gift: r.gift, usdMinor: r.usdMinor, count: Math.max(1, r.count - r.sent) });
+      return;
+    }
+    if (action === "done") setGiftResult(null);
+    setShowGiftPanel(false);
   };
 
   // A Shout: the words ride with the gift and pin over the chat. The API
@@ -1525,12 +1547,17 @@ export function LiveChat({
         onClose={() => {
           setShowGiftPanel(false);
           setGiftError(null);
+          // A settled result is done with once the sheet goes; a pending one comes back if it fails.
+          if (giftResult?.status !== "pending") setGiftResult(null);
         }}
         balanceMinor={walletMinor}
         balanceLoading={walletLoading}
         busy={giftBusy}
         error={giftError}
         onSend={(choice) => void sendGift(choice)}
+        result={giftResult}
+        hostName={hostUsername}
+        onResult={onGiftResult}
         onShout={(usdMinor, message) => void sendShout(usdMinor, message)}
         openTab={giftTab}
         openGift={giftPick}
