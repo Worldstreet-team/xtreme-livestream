@@ -21,6 +21,8 @@
  * the clip may hold the picture at most (the default 8s), in case it never reports its end.
  */
 
+import { MOTION_GIFTS, giftMotionSrc } from "@/lib/gifts";
+
 export const GIFT_CLIPS_MANIFEST = "/gifts/clips/manifest.json";
 
 export type ClipPlacement = "lower" | "full";
@@ -107,6 +109,15 @@ export function warmGiftClips(clips: GiftClips) {
   const run = () => {
     for (const clip of Object.values(clips)) {
       for (const src of [clip.poster, films ? clip.src : undefined]) {
+        if (!src || warmed.has(src)) continue;
+        warmed.add(src);
+        void fetch(src, { priority: "low" } as RequestInit).catch(() => warmed.delete(src));
+      }
+    }
+    // The small gifts' 3D loops too (a few hundred KB in all), so the first one sent doesn't start blank.
+    if (films) {
+      for (const id of MOTION_GIFTS) {
+        const src = giftMotionSrc(id);
         if (!src || warmed.has(src)) continue;
         warmed.add(src);
         void fetch(src, { priority: "low" } as RequestInit).catch(() => warmed.delete(src));

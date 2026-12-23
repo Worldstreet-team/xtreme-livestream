@@ -286,6 +286,10 @@
 .gs-coin > * {
   animation: gs-coin var(--ms) var(--gs-io) both;
 }
+/* A 3D loop turns in its own depth; flipping it like a flat coin on top would flatten it again. */
+.gs-coin > video {
+  animation: none;
+}
 .gs-rays {
   position: absolute;
   left: 50%;
@@ -1003,4 +1007,9 @@
   to {
     opacity: 0;
   }
+}
+
+/* The Rocket's 3D loop brings its own flame and smoke: no drawn flame under it. */
+.relative:has(> .gs-shiver video) > .gs-flame {
+  display: none;
 }

@@ -5,6 +5,7 @@ import { GiftAlert } from "@/components/xtream/gift-alert";
 import { GiftFilm, GiftFloat, GiftScene, type FloatPiece, type PlayingScene } from "@/components/app/gift-scenes";
 import { loadGiftClips, savesData, warmGiftClips, type GiftClip, type GiftClips } from "@/lib/gift-clips";
 import { MAX_FLOATS, MAX_QUEUED_SCENES, sceneForEmoji } from "@/lib/gift-scenes";
+import { giftSoundUrl } from "@/lib/gifts";
 
 /**
  * On-video gift spectacle, TikTok's way: soft, alive, never snapping.
@@ -141,6 +142,26 @@ export function GiftOverlay({
     [cancel, later, commitBanners],
   );
 
+  // A small gift's own sound (the films carry theirs), at the room's volume: silent when the room is muted.
+  const soundRef = useRef(sound);
+  useEffect(() => {
+    soundRef.current = sound;
+  }, [sound]);
+  // A quick run of the same gift plays its sound once, not stacked on top of itself.
+  const lastSound = useRef(new Map<string, number>());
+  const playSound = useCallback((id: string | undefined) => {
+    const url = giftSoundUrl(id);
+    if (!url || !id || !soundRef.current) return;
+    const now = performance.now();
+    if (now - (lastSound.current.get(id) ?? -Infinity) < 1500) return;
+    lastSound.current.set(id, now);
+    const a = new Audio(url);
+    a.volume = Math.min(1, soundRef.current * 0.8);
+    void a.play().catch(() => {
+      // The browser wants a tap first; the picture still plays.
+    });
+  }, []);
+
   // The next scene in line, when the one playing ends (through a ref: it schedules itself).
   const playNextRef = useRef<() => void>(() => {});
   const playNext = useCallback(() => {
@@ -149,9 +170,10 @@ export function GiftOverlay({
     setScene(next);
     const clip = next && filmsRef.current && !savesData() && next.gift ? (clipsRef.current[next.gift.id] ?? null) : null;
     setFilm(clip);
+    if (next && !clip) playSound(next.gift?.id);
     // A film ends itself (or hands over to the scene); this is only the longest it may hold the picture.
     if (next) later("scene", clip ? clip.maxMs : next.spec.ms, () => playNextRef.current());
-  }, [later]);
+  }, [later, playSound]);
 
   /** The film finished, or couldn't start: next in line, or the gift's drawn scene in its place. */
   const filmEnded = useCallback(
@@ -219,6 +241,7 @@ export function GiftOverlay({
       if (reducedRef.current) return;
       if (spec.kind === "float") {
         addFloats(def, gift.emoji, combo ? 2 : 3);
+        playSound(def?.id);
         return;
       }
       // The creator's Set drew it on the picture already: no scene on top.
@@ -231,7 +254,7 @@ export function GiftOverlay({
         queue.current = [...queue.current, entry].slice(-MAX_QUEUED_SCENES);
       }
     },
-    [addFloats, cancel, commitBanners, later, playNext, scheduleBanner],
+    [addFloats, cancel, commitBanners, later, playNext, playSound, scheduleBanner],
   );
 
   useEffect(() => {

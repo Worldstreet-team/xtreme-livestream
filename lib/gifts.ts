@@ -70,6 +70,31 @@ export function giftArtUrl(art: string) {
   return own ? `/gifts/icons/${own.id}.webp` : `https://fonts.gstatic.com/s/e/notoemoji/latest/${art}/512.webp`;
 }
 
+/**
+ * The gifts without a film animate themselves on the picture: a short see-through 3D loop of the gift
+ * (public/gifts/motion: VP9 WebM, and HEVC with alpha for Apple's browsers, which can't draw a WebM's
+ * transparency) and its own sound (public/gifts/sfx). Their still icon stays for the gift sheet and the chat.
+ */
+export const MOTION_GIFTS: readonly string[] = ["clap", "heart", "fire", "rocket", "party", "diamond", "trophy", "crown"];
+
+/** Apple's browsers draw HEVC's transparency but not a WebM's; everyone else the other way round. */
+function prefersHevc() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  return /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox|OPR/.test(ua));
+}
+
+/** A gift's 3D loop, in the copy this browser can draw see-through, when it has one. */
+export function giftMotionSrc(id: string | undefined | null) {
+  if (!id || !MOTION_GIFTS.includes(id)) return null;
+  return prefersHevc() ? `/gifts/motion/${id}.mov` : `/gifts/motion/${id}.webm`;
+}
+
+/** A gift's own sound on the picture, when it has one. */
+export function giftSoundUrl(id: string | undefined) {
+  return id && MOTION_GIFTS.includes(id) ? `/gifts/sfx/${id}.m4a` : null;
+}
+
 /** The catalog entry behind an emoji seen in a chat payload, if any. */
 export function giftByEmoji(emoji: string | null | undefined) {
   if (!emoji) return null;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { giftArtUrl, type GiftDef } from "@/lib/gifts";
+import { giftArtUrl, giftMotionSrc, type GiftDef } from "@/lib/gifts";
 import { seeds, type SceneSpec } from "@/lib/gift-scenes";
 import type { GiftClip } from "@/lib/gift-clips";
 import { cn } from "@/lib/utils";
@@ -22,9 +22,31 @@ export interface PlayingScene {
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
-/** The gift's animated face at a size in container units; the emoji stands in if the art won't load. */
+/**
+ * The gift's face at a size in container units: its see-through 3D loop when it has one (the gift animating
+ * itself, not a picture being moved), its icon otherwise; the emoji stands in if neither will load.
+ */
 function Art({ gift, emoji, size, style, className }: { gift?: GiftDef; emoji: string; size: string; style?: CSSProperties; className?: string }) {
   const [failed, setFailed] = useState(false);
+  const [stillOnly, setStillOnly] = useState(false);
+  const motion = stillOnly ? null : giftMotionSrc(gift?.id);
+  if (motion && !failed) {
+    return (
+      <video
+        src={motion}
+        autoPlay
+        muted
+        playsInline
+        loop
+        preload="auto"
+        aria-hidden
+        disablePictureInPicture
+        onError={() => setStillOnly(true)}
+        className={className}
+        style={{ display: "block", width: size, height: size, objectFit: "contain", pointerEvents: "none", ...style }}
+      />
+    );
+  }
   if (!gift?.art || failed) {
     return (
       <span aria-hidden className={className} style={{ display: "block", width: size, height: size, fontSize: `calc(${size} * 0.8)`, lineHeight: size, textAlign: "center", ...style }}>
