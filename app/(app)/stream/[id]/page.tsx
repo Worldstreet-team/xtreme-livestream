@@ -2672,11 +2672,21 @@ export default function StreamPage({
     // A battle on an upright phone, TikTok's way: the two sides side by side
     // in a band under the header, the scoreboard and "Back" right under
     // them where a thumb reaches, the chat in what's left.
-    const band = Boolean(opponent) && portraitScreen;
+    const battleBand = Boolean(opponent) && portraitScreen;
+    // A wide feed (a landscape camera, a shared screen) on an upright phone, Figma's way ("03 · Live chat ·
+    // mobile"): the picture whole in a 16:9 band right under the header, the chat in the room under it,
+    // instead of letterboxed mid-screen with the chat over it.
+    const wide = !opponent && portraitScreen && hasVideo && !radio && !sharing && (!feedPortrait || Boolean(hostFeeds.screen));
+    const band = battleBand || wide;
     return (
       <div
         className="fixed inset-0 z-[60] bg-black"
-        style={{ "--band-top": "calc(max(env(safe-area-inset-top), 12px) + 98px)", "--band-h": "min(80vw, 40dvh)" } as CSSProperties}
+        style={
+          {
+            "--band-top": "calc(max(env(safe-area-inset-top), 12px) + 98px)",
+            "--band-h": wide ? "min(56.25vw, 40dvh)" : "min(80vw, 40dvh)",
+          } as CSSProperties
+        }
       >
         {/* The program, drawn from the scene — full-bleed, and split along
             the screen's long axis: rows while upright, columns once the
@@ -2809,7 +2819,7 @@ export default function StreamPage({
           <BattleStage
             battle={battle}
             streamId={id}
-            style={band ? { top: "var(--band-top)", height: "var(--band-h)" } : undefined}
+            style={battleBand ? { top: "var(--band-top)", height: "var(--band-h)" } : undefined}
           />
         )}
         {battle && (isBattleActive(battle) || battle.status === "ended") && (
@@ -2817,11 +2827,11 @@ export default function StreamPage({
             battle={battle}
             streamId={id}
             onShare={setShareBattle}
-            className={band ? "top-[calc(var(--band-top)+var(--band-h)+10px)]" : "top-[calc(var(--band-top)+4px)]"}
+            className={battleBand ? "top-[calc(var(--band-top)+var(--band-h)+10px)]" : "top-[calc(var(--band-top)+4px)]"}
             // Like and share ride in the scoreboard's row while the band is
             // up — the side rail would climb over the totals on a short phone.
             actionsEnd={
-              band && !preview.on ? (
+              battleBand && !preview.on ? (
                 <>
                   {/* Icon-only: with Back and Their side, the row has to fit a 375px screen. */}
                   <Tip label={user && !liked ? "Like this stream" : "Send a heart"} side="bottom">
@@ -3034,7 +3044,9 @@ export default function StreamPage({
             className={cn(
               "obj-on press absolute top-[max(env(safe-area-inset-top),12px)] left-1/2 z-40 mt-24 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold",
               // A battle on the full picture: under its scoreboard, not over the clock.
-              opponent && !band && "mt-[232px]"
+              opponent && !band && "mt-[232px]",
+              // A wide feed: on the picture's foot, not over the header.
+              wide && "top-[calc(var(--band-top)+var(--band-h)-54px)] mt-0"
             )}
           >
             <SpeakerSlash size={16} weight="fill" />
@@ -3064,7 +3076,7 @@ export default function StreamPage({
             />
           )}
           {/* In a battle's band these two ride in the scoreboard instead. A preview has neither. */}
-          {!band && !preview.on && (
+          {!battleBand && !preview.on && (
             <>
               <RailButton
                 title={liked ? "Liked" : "Like"}
@@ -3150,7 +3162,9 @@ export default function StreamPage({
           className={cn(
             "pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pr-16 pb-[max(env(safe-area-inset-bottom),10px)]",
             // In a battle the chat takes what's left under the scoreboard.
-            band && "top-[calc(var(--band-top)+var(--band-h)+132px)]"
+            battleBand && "top-[calc(var(--band-top)+var(--band-h)+132px)]",
+            // A wide feed's band: the chat right under the picture.
+            wide && "top-[calc(var(--band-top)+var(--band-h)+14px)]"
           )}
         >
           <div className={band ? "h-full" : "h-[46dvh]"}>
