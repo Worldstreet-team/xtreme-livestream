@@ -78,3 +78,10 @@
     display: none;
   }
 }
+
+/* The battle's films are lit on black: while one plays the battle's layer is screened over the two pictures, so
+   the dark falls away and only the fire, the lightning and the confetti (and the bright marks) sit on the
+   streamers. On the layer itself, as it's the stacking context over the pictures. */
+.bb-screen {
+  mix-blend-mode: screen;
+}

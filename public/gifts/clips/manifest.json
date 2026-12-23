@@ -54,6 +54,18 @@
       "poster": "/gifts/clips/island.jpg",
       "placement": "lower",
       "maxMs": 6800
+    },
+    "battle-vs": {
+      "src": "/gifts/clips/battle-vs.mp4",
+      "poster": "/gifts/clips/battle-vs.jpg",
+      "placement": "full",
+      "maxMs": 4600
+    },
+    "battle-win": {
+      "src": "/gifts/clips/battle-win.mp4",
+      "poster": "/gifts/clips/battle-win.jpg",
+      "placement": "full",
+      "maxMs": 4600
     }
   }
 }

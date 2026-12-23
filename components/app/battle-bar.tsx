@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Gift, Lightning, Trophy, ArrowSquareOut, ShareNetwork } from "@/components/icons";
 import { filterGifts, formatClock, giftFilterLine, hostShare, inMultiplierWindow, isBattleActive, secondsLeft, sideOf, teamName, type BattleView } from "@/lib/battles";
 import { useNow } from "@/lib/use-now";
@@ -9,6 +9,8 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { GiftArt } from "@/components/app/gift-art";
 import { Pill, PillLink } from "@/components/ui/pill";
 import { BattleResultSheet } from "@/components/app/battle-result-card";
+import { GiftFilm } from "@/components/app/gift-scenes";
+import { loadGiftClips, savesData, type GiftClip } from "@/lib/gift-clips";
 import "./battle-bar.css";
 
 function usd(minor: number) {
@@ -240,23 +242,81 @@ interface Bump {
   amount: number;
 }
 
+/** The battle's own films in the gift films' manifest ("battle-vs", "battle-win"), when they're there. */
+function useBattleFilms() {
+  const [films, setFilms] = useState<{ vs?: GiftClip; win?: GiftClip }>({});
+  useEffect(() => {
+    if (savesData()) return;
+    let alive = true;
+    void loadGiftClips().then((clips) => {
+      if (alive) setFilms({ vs: clips["battle-vs"], win: clips["battle-win"] });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return films;
+}
+
 /**
  * The moments over the two pictures themselves: a VS slamming in as the battle starts, then WIN and LOSE stamped
  * on each side's half when it ends (DRAW on both for a tie). Our side is the left half, as the scene lays it out.
+ * With the battle films in place, the clash plays behind the VS and the celebration behind the winner's WIN, at the
+ * room's volume (`sound`, 0 when muted); without them, or if one can't start, the marks play alone.
  * Put it over the battle's stage; it never takes a tap.
  */
-export function BattleStage({ battle, streamId, className, style }: { battle: BattleView; streamId: string; className?: string; style?: CSSProperties }) {
+export function BattleStage({
+  battle,
+  streamId,
+  className,
+  style,
+  sound = 0,
+}: {
+  battle: BattleView;
+  streamId: string;
+  className?: string;
+  style?: CSSProperties;
+  sound?: number;
+}) {
   const now = useNow(battle.status === "live" || battle.status === "ended");
+  const films = useBattleFilms();
+  // Each film plays once, from the moment its mark first shows here (not for a viewer arriving mid-result).
+  const [vsOn, setVsOn] = useState(false);
+  const [winOn, setWinOn] = useState(false);
+  const played = useRef<{ vs?: string; win?: string }>({});
   const mine = sideOf(battle, streamId) ?? "host";
   const me = mine === "host" ? battle.host : battle.challenger;
   const them = mine === "host" ? battle.challenger : battle.host;
   const sinceStart = battle.startsAt ? now - Date.parse(battle.startsAt) : Infinity;
   const starting = battle.status === "live" && sinceStart >= 0 && sinceStart < 3200;
   const ended = battle.status === "ended";
-  if (!starting && !ended) return null;
   const stamp = (side: typeof me) => (!battle.winnerId ? "draw" : battle.winnerId === side.userId ? "win" : "lose");
+  const endedAt = battle.endsAt ? Date.parse(battle.endsAt) : NaN;
+  const justEnded = ended && !(now - endedAt > 4000);
+  useEffect(() => {
+    if (starting && films.vs && played.current.vs !== battle.id) {
+      played.current.vs = battle.id;
+      setVsOn(true);
+    }
+  }, [starting, films.vs, battle.id]);
+  useEffect(() => {
+    if (justEnded && battle.winnerId && films.win && played.current.win !== battle.id) {
+      played.current.win = battle.id;
+      setWinOn(true);
+    }
+  }, [justEnded, battle.winnerId, films.win, battle.id]);
+  if (!starting && !ended && !vsOn) return null;
   return (
-    <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 z-[15] flex", !style && "inset-y-0", className)} style={style}>
+    <div
+      aria-hidden
+      className={cn("pointer-events-none absolute inset-x-0 z-[15] flex", !style && "inset-y-0", (vsOn || winOn) && "bb-screen", className)}
+      style={style}
+    >
+      {vsOn && films.vs && (
+        <div className="absolute inset-0">
+          <GiftFilm clip={{ ...films.vs, placement: "full" }} sound={sound} onEnd={() => setVsOn(false)} />
+        </div>
+      )}
       {starting && (
         <div key={`vs-${battle.id}`} className="absolute inset-0 flex items-center justify-center">
           <span className="bb-flash absolute inset-0 bg-white" />
@@ -270,7 +330,12 @@ export function BattleStage({ battle, streamId, className, style }: { battle: Ba
         [me, them].map((side) => {
           const kind = stamp(side);
           return (
-            <div key={side.userId} className="flex flex-1 items-center justify-center">
+            <div key={side.userId} className="relative flex flex-1 items-center justify-center overflow-hidden">
+              {kind === "win" && winOn && films.win && (
+                <div className="absolute inset-0">
+                  <GiftFilm clip={{ ...films.win, placement: "full" }} sound={sound} onEnd={() => setWinOn(false)} />
+                </div>
+              )}
               <span
                 key={`${battle.id}-${kind}`}
                 className={cn(

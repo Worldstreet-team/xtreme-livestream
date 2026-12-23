@@ -2821,6 +2821,7 @@ export default function StreamPage({
             battle={battle}
             streamId={id}
             style={battleBand ? { top: "var(--band-top)", height: "var(--band-h)" } : undefined}
+            sound={muted || viewerView ? 0 : volume}
           />
         )}
         {battle && (isBattleActive(battle) || battle.status === "ended") && (
@@ -3534,7 +3535,7 @@ export default function StreamPage({
             {/* The battle scoreboard, while a battle is on or just ended. */}
             {battle && (isBattleActive(battle) || battle.status === "ended") && (
               <>
-                <BattleStage battle={battle} streamId={id} />
+                <BattleStage battle={battle} streamId={id} sound={muted || viewerView ? 0 : volume} />
                 {/* Under the host's row, as TikTok hangs it, not over the name and Ally. */}
                 <BattleBar battle={battle} streamId={id} onShare={setShareBattle} className="md:top-[72px]" />
               </>
