@@ -902,54 +902,62 @@ export function LiveChat({
 
   // A wallet-funded gift: the money moves server-side and the API writes
   // the chat line; nothing shows here unless the charge went through.
-  const sendGift = async ({ gift, usdMinor: amountUsdMinor }: { gift: GiftDef | null; usdMinor: number }) => {
+  // A gift ×5 or ×10 goes as that many ordinary gifts, one after another, each its own request with its own
+  // Idempotency-Key: the API's body stays exactly what it was, and each lands as its own tip line (the room's
+  // combo counts them up). Stops at the first that fails, and says how many went.
+  const sendGift = async ({ gift, usdMinor: amountUsdMinor, count = 1 }: { gift: GiftDef | null; usdMinor: number; count?: number }) => {
     if (!user || giftBusy) return;
     if (amountUsdMinor < GIFT_MIN_MINOR || amountUsdMinor > GIFT_MAX_MINOR) {
       setGiftError("Gifts run from $0.50 to $1,000.");
       return;
     }
+    const total = gift ? Math.max(1, Math.min(10, Math.floor(count))) : 1;
     setGiftBusy(true);
     setGiftError(null);
+    let sent = 0;
     try {
-      const res = await apiFetch<{
-        success: boolean;
-        data: { chatMessage: { _id?: string; content: string; tipAmount: string; emoji: string | null } };
-      }>(`/api/streams/${streamId}/gifts`, {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({
-          amountUsdMinor,
-          platform: "xstream",
-          ...(gift ? { giftName: gift.name, emoji: gift.emoji } : {}),
-        }),
-      });
-      const line = res.data.chatMessage;
-      append([
-        {
-          id: line._id ?? `local-${Date.now()}`,
-          username: user.username,
-          avatar: user.avatar,
-          content: line.content,
-          type: "tip",
-          tipAmount: line.tipAmount,
-          tipCurrency: "USD",
-          emoji: line.emoji ?? undefined,
-          at: Date.now(),
-        },
-      ]);
+      for (; sent < total; sent++) {
+        const res = await apiFetch<{
+          success: boolean;
+          data: { chatMessage: { _id?: string; content: string; tipAmount: string; emoji: string | null } };
+        }>(`/api/streams/${streamId}/gifts`, {
+          method: "POST",
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+          body: JSON.stringify({
+            amountUsdMinor,
+            platform: "xstream",
+            ...(gift ? { giftName: gift.name, emoji: gift.emoji } : {}),
+          }),
+        });
+        const line = res.data.chatMessage;
+        append([
+          {
+            id: line._id ?? `local-${Date.now()}-${sent}`,
+            username: user.username,
+            avatar: user.avatar,
+            content: line.content,
+            type: "tip",
+            tipAmount: line.tipAmount,
+            tipCurrency: "USD",
+            emoji: line.emoji ?? undefined,
+            at: Date.now(),
+          },
+        ]);
+        // Show the spend at once, then reconcile with the wallet service.
+        setWalletMinor((prev) => (prev === null ? prev : Math.max(0, prev - amountUsdMinor)));
+      }
       setShowGiftPanel(false);
-      // Show the spend at once, then reconcile with the wallet service.
-      setWalletMinor((prev) => (prev === null ? prev : Math.max(0, prev - amountUsdMinor)));
       loadWalletBalance();
     } catch (err) {
+      const partly = sent > 0 ? `${sent} of ${total} sent. ` : "";
       if (err instanceof ApiError && err.status === 402) {
-        setGiftError("Insufficient balance — top up your dollar wallet to send gifts.");
-        loadWalletBalance();
+        setGiftError(`${partly}Insufficient balance — top up your dollar wallet to send gifts.`);
       } else if (err instanceof ApiError && err.status === 503) {
-        setGiftError("Gifting isn't available right now. Try again later.");
+        setGiftError(`${partly}Gifting isn't available right now. Try again later.`);
       } else {
-        setGiftError(err instanceof Error ? err.message : "Could not send the gift.");
+        setGiftError(`${partly}${err instanceof Error ? err.message : "Could not send the gift."}`);
       }
+      loadWalletBalance();
     } finally {
       setGiftBusy(false);
     }

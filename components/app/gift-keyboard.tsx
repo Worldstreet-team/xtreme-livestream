@@ -56,8 +56,11 @@ export function GiftKeyboard({
   /** A gift or Shout is on its way. */
   busy: boolean;
   error: string | null;
-  /** Fires with the chosen gift, or a custom amount in cents. */
-  onSend: (choice: { gift: GiftDef | null; usdMinor: number }) => void;
+  /**
+   * Fires with the chosen gift, or a custom amount in cents. `count` (a gift picked ×5 or ×10, as Figma's sheet
+   * offers) is how many of it to send, each as its own ordinary gift; 1 when left out.
+   */
+  onSend: (choice: { gift: GiftDef | null; usdMinor: number; count?: number }) => void;
   /** A Shout: the amount (which sets how long it's pinned) and the words. */
   onShout?: (usdMinor: number, message: string) => void;
   /** The host's menu while they're taking requests, and mine. */
@@ -75,6 +78,7 @@ export function GiftKeyboard({
   const phone = usePhone();
   const [tab, setTab] = useState<GiftTab>(openTab);
   const [picked, setPicked] = useState<string | null>(null);
+  const [count, setCount] = useState<1 | 5 | 10>(1);
   const [custom, setCustom] = useState("");
   const [shoutText, setShoutText] = useState("");
   const [shoutMinor, setShoutMinor] = useState<number>(500);
@@ -103,6 +107,7 @@ export function GiftKeyboard({
       setClosing(false);
       setTab(openTab);
       setPicked(openGift?.id ?? null);
+      setCount(1);
       setCustom("");
       setShoutText("");
       setItem(null);
@@ -375,7 +380,10 @@ export function GiftKeyboard({
     const customMinor = custom.trim() ? Math.round(Number(custom) * 100) : null;
     const amount = gift ? gift.usdMinor : customMinor;
     const valid = amount !== null && Number.isFinite(amount) && amount >= GIFT_MIN_MINOR && amount <= GIFT_MAX_MINOR;
-    const exceeds = valid && over(amount);
+    // How many of a picked gift (a custom amount is always one); the balance check is on the whole lot.
+    const many = gift ? count : 1;
+    const total = valid ? amount! * many : 0;
+    const exceeds = valid && over(total);
     // In a battle that counts only some gifts, those wear a small mark and
     // the line above says which; every gift still reaches the host.
     const battleLine = giftFilterLine(counting);
@@ -425,6 +433,8 @@ export function GiftKeyboard({
     );
     footer = (
       <>
+        {/* A picked gift shows how many in this spot; with none picked, a custom amount. */}
+        {!gift && (
         <label className="relative w-[7.5rem] shrink-0">
           <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs text-muted-foreground">$</span>
           <input
@@ -443,14 +453,43 @@ export function GiftKeyboard({
             className="h-11 w-full rounded-full bg-white/[0.06] pr-3 pl-6 text-sm text-foreground shadow-[inset_0_0_0_1px_rgba(255,236,230,0.1)] outline-none placeholder:text-muted-foreground/60 focus:bg-white/[0.09] focus:shadow-[inset_0_0_0_1.5px_var(--ember)]"
           />
         </label>
-        <button type="button" onClick={() => valid && !exceeds && onSend({ gift, usdMinor: amount! })} disabled={busy || !valid || exceeds} className={SEND}>
+        )}
+        {gift && (
+          <div role="radiogroup" aria-label="How many" className="flex shrink-0 gap-1">
+            {([1, 5, 10] as const).map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={count === n}
+                onClick={() => setCount(n)}
+                className={cn(
+                  "press h-11 min-w-11 rounded-full px-2.5 font-mono text-[13px] font-bold tabular-nums transition-colors",
+                  count === n ? "bg-white text-black" : "bg-white/[0.06] text-muted-foreground hover:bg-white/[0.1]"
+                )}
+              >
+                ×{n}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => valid && !exceeds && onSend({ gift, usdMinor: amount!, count: many })}
+          disabled={busy || !valid || exceeds}
+          className={SEND}
+        >
           {busy ? (
             <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           ) : (
             <>
               {gift && <GiftArt art={gift.art} emoji={gift.emoji} size={20} />}
               <span className="truncate">
-                {gift ? `Send ${gift.name} · ${centsToDollars(gift.usdMinor)}` : valid ? `Send ${centsToDollars(amount!)}` : "Pick a gift"}
+                {gift
+                  ? `Send ${many > 1 ? `${many} ${gift.name}s` : gift.name} · ${centsToDollars(total)}`
+                  : valid
+                    ? `Send ${centsToDollars(amount!)}`
+                    : "Pick a gift"}
               </span>
               {!gift && <PaperPlaneRight size={14} weight="fill" />}
             </>
@@ -463,7 +502,7 @@ export function GiftKeyboard({
         <p className={cn("px-4 pb-3 text-[11.5px]", error ? "text-chili-hi" : "text-value")}>
           {error ??
             (exceeds
-              ? `That's more than your ${centsToDollars(balanceMinor!)} balance — top up your dollar wallet to send it.`
+              ? `That's more than your ${centsToDollars(balanceMinor!)} balance — top up your dollar wallet${many > 1 ? ", or send fewer" : ""} to send it.`
               : `Gifts run from ${centsToDollars(GIFT_MIN_MINOR)} to ${centsToDollars(GIFT_MAX_MINOR)}.`)}
         </p>
       );
