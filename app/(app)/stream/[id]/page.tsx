@@ -3187,6 +3187,7 @@ export default function StreamPage({
                   topFans={topFans}
                   myFan={myFan}
                   hostUsername={streamer.username}
+                  giftRecipient={{ name: hostName, avatar: streamer.avatar, title: stream.title, live: Boolean(stream.isLive) }}
                   watchOnly={preview.on}
               variant="overlay"
             />
@@ -3822,6 +3823,7 @@ export default function StreamPage({
                   topFans={topFans}
                   myFan={myFan}
                   hostUsername={streamer.username}
+                  giftRecipient={{ name: hostName, avatar: streamer.avatar, title: stream.title, live: Boolean(stream.isLive) }}
                   watchOnly={preview.on}
                   lane={videoLane ? { target: videoLane } : null}
                 />
@@ -3846,6 +3848,7 @@ export default function StreamPage({
                   topFans={topFans}
                   myFan={myFan}
                   hostUsername={streamer.username}
+                  giftRecipient={{ name: hostName, avatar: streamer.avatar, title: stream.title, live: Boolean(stream.isLive) }}
                   watchOnly={preview.on}
               />
             </div>
@@ -4106,6 +4109,7 @@ export default function StreamPage({
                   topFans={topFans}
                   myFan={myFan}
                   hostUsername={streamer.username}
+                  giftRecipient={{ name: hostName, avatar: streamer.avatar, title: stream.title, live: Boolean(stream.isLive) }}
                   watchOnly={preview.on}
                   lane={videoLane ? { target: videoLane } : null}
                 />

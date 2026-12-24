@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { GIFT_MAX_MINOR, GIFT_MIN_MINOR, REQUEST_GIFT, centsToDollars, type GiftDef } from "@/lib/gifts";
-import { GiftKeyboard, type GiftResult, type GiftTab } from "@/components/app/gift-keyboard";
+import { type GiftRecipient, GiftKeyboard, type GiftResult, type GiftTab } from "@/components/app/gift-keyboard";
 import { GiftArt } from "@/components/app/gift-art";
 import { foldLines, giftUnit, isDrop, isShout, mentions, readFan, type ChatLine, type ChatMsg, type ChatPlatform, type FanStanding } from "@/components/app/chat/lines";
 import { ChatLane, LANE_LINES, type LaneEntry } from "@/components/app/chat/chat-lane";
@@ -106,6 +106,8 @@ interface LiveChatProps {
   myFan?: FanStanding | null;
   /** The host's username, so their lines wear a Host badge. */
   hostUsername?: string;
+  /** Who a gift goes to, for the gift sheet's recipient row (Figma 05). */
+  giftRecipient?: GiftRecipient;
   /** Host: what's on screen now — its line is marked, and its tool takes it down. */
   featured?: FeaturedItem | null;
   /** Host: how long a line goes up for, in seconds; 0 is until taken down. */
@@ -183,6 +185,7 @@ export function LiveChat({
   topFans,
   myFan = null,
   hostUsername,
+  giftRecipient,
   featured = null,
   featureSeconds = 20,
   onScene,
@@ -1559,6 +1562,7 @@ export function LiveChat({
         onSend={(choice) => void sendGift(choice)}
         result={giftResult}
         hostName={hostUsername}
+        recipient={giftRecipient}
         onResult={onGiftResult}
         onShout={(usdMinor, message) => void sendShout(usdMinor, message)}
         openTab={giftTab}
