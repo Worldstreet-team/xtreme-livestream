@@ -71,6 +71,8 @@ import {
   type ActivityKind,
   type RoomTool,
   type Workspace,
+  StreamEnded,
+  type EndedSummary,
 } from "@/components/app/studio/control-room";
 import { readTestAlert } from "@/lib/test-alert";
 import { NoSessionNotice } from "@/components/app/studio/no-session";
@@ -757,6 +759,8 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   const micProbeRef = useRef<MediaStreamTrack | null>(null);
   /** What happened on air, newest first: the start, gifts, markers, scene changes. The host's only; never sent. */
   const [activity, setActivity] = useState<ActivityItem[]>([]);
+  /** Figma 14: what a computer shows after End stream, until "Set up another stream". */
+  const [ended, setEnded] = useState<EndedSummary | null>(null);
   const logActivity = (kind: ActivityKind, label: string) =>
     setActivity((a) => [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, kind, label, at: onAirClock(startTimeRef.current) }, ...a].slice(0, 100));
   useEffect(() => {
@@ -2001,8 +2005,24 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
     roomRef.current = null;
     room?.disconnect();
 
-    // The post-live report (stream-report.tsx) opens the moment End lands; it holds the thumbnail picker now.
-    if (streamId) openStreamReport({ streamId, from: "studio" });
+    // On a computer, Figma 14's Stream ended page comes first and opens the report on "View analytics";
+    // phones open the post-live report (stream-report.tsx) the moment End lands, as before.
+    if (streamId && mode === "side") {
+      setEnded({
+        streamId,
+        title: airTitle ?? title,
+        startedAt: startTimeRef.current,
+        category,
+        sourceLabel: source === "obs" ? "Encoder" : "Browser",
+        duration: startTimeRef.current ? onAirClock(startTimeRef.current) : "00:00:00",
+        usedBrb: activity.some((a) => a.kind === "scene" && a.label.includes("Be right back")),
+        markers: activity.filter((a) => a.kind === "marker").length,
+        practice,
+        recorded: recordingOnAir,
+      });
+    } else if (streamId) {
+      openStreamReport({ streamId, from: "studio" });
+    }
     resetAfterLive();
   };
 
@@ -4692,6 +4712,13 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
             : undefined
       }
     >
+      {setup && ended && (
+        <StreamEnded
+          summary={ended}
+          onSetUp={() => setEnded(null)}
+          onAnalytics={() => openStreamReport({ streamId: ended.streamId, from: "studio" })}
+        />
+      )}
       {setup && (
         <>
           <div style={{ gridColumn: "1 / -1", gridRow: "1" }}>

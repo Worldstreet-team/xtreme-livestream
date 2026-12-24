@@ -976,3 +976,75 @@ export function ProgramPreviewChrome({ onClose }: { onClose: () => void }) {
     </>
   );
 }
+
+/* ── Stream ended (Figma 14) ─────────────────────────────────────────── */
+
+export interface EndedSummary {
+  streamId: string;
+  title: string;
+  startedAt: Date | null;
+  category: string;
+  /** Browser (camera or screen) or Encoder. */
+  sourceLabel: string;
+  duration: string;
+  usedBrb: boolean;
+  markers: number;
+  practice: boolean;
+  recorded: boolean;
+}
+
+const ENDED_DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+/** What a computer shows after End stream: the session, what happened on it, the replay, and what next. */
+export function StreamEnded({ summary: s, onSetUp, onAnalytics }: { summary: EndedSummary; onSetUp: () => void; onAnalytics: () => void }) {
+  const meta = [s.startedAt ? ENDED_DATE.format(s.startedAt) : null, s.category, s.sourceLabel].filter(Boolean).join(" · ");
+  const replay = s.practice
+    ? "Replay unavailable. This rehearsal wasn't recorded."
+    : s.recorded
+      ? "A replay is being saved to your channel."
+      : "Replay unavailable. This stream wasn't recorded.";
+  const Icon = s.sourceLabel === "Encoder" ? SignalStream : VideoCamera;
+  return (
+    <div className="animate-fade-in absolute inset-0 z-40 overflow-y-auto bg-canvas">
+      <div className="mx-auto w-full max-w-[560px] px-6 pt-[100px] pb-16">
+        <p className="flex items-center gap-2 text-sm font-medium text-chili-hi">
+          <Check size={18} />
+          Control Room
+        </p>
+        <h1 className="mt-6 text-[28px] leading-tight font-semibold text-foreground">{s.practice ? "Practice ended" : "Stream ended"}</h1>
+
+        <div className="mt-8 flex items-center gap-3 border-b border-line-subtle pb-6">
+          <Icon size={20} className="shrink-0 text-subtle" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base font-semibold text-foreground">{s.title}</span>
+            <span className="mt-[5px] block truncate text-xs font-medium text-muted-foreground">{meta}</span>
+          </span>
+          <span className="shrink-0 font-mono text-sm font-medium text-subtle tabular-nums">{s.duration}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line-subtle py-4 text-sm text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <ClockCounterClockwise size={20} className="text-subtle" />
+            {s.usedBrb ? "Be Right Back" : "No scene changes"}
+          </span>
+          <span className="flex items-center gap-2">
+            <Flag size={20} className="text-subtle" />
+            {s.markers === 0 ? "No markers" : s.markers === 1 ? "1 marker" : `${s.markers} markers`}
+          </span>
+        </div>
+
+        <p className="mt-6 text-sm text-muted-foreground">{replay}</p>
+
+        <div className="mt-10 flex flex-wrap gap-2">
+          <Button variant="live" onClick={onSetUp}>
+            Set up another stream
+          </Button>
+          <Button variant="secondary" onClick={onAnalytics}>
+            View analytics
+            <ArrowRight size={18} />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
