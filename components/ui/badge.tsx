@@ -77,7 +77,7 @@ export function LiveBadge({ size = "sm", className, children }: { size?: BadgeSi
     <Badge
       variant="live"
       size={size}
-      className={cn("uppercase", className)}
+      className={className}
       icon={
         <span className={cn("relative flex", dot)}>
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-white opacity-75" />

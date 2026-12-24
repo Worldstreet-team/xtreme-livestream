@@ -55,7 +55,7 @@ export function StreamCard({
   const thumb = (
     <Link
       href={streamHref}
-      className="group/thumb relative block aspect-video overflow-hidden rounded-sm bg-tint/[0.03]"
+      className="group/thumb relative block aspect-video overflow-hidden rounded-[8px] bg-tint/[0.03] md:rounded-[12px]"
     >
       <StreamArt
         src={stream.thumbnailUrl}
@@ -94,8 +94,10 @@ export function StreamCard({
   const nameLine = (
     <Link
       href={channelHref}
-      className="mt-0.5 flex w-fit max-w-full items-center gap-1 truncate text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
+      className="mt-1 flex w-fit max-w-full items-center gap-1.5 truncate text-xs font-medium text-muted-foreground transition-colors hover:text-foreground md:mt-0.5 md:text-sm"
     >
+      {/* Phones (Figma 02): no avatar column — a small face rides the name line. */}
+      {(variant === "standard" || variant === "badges") && <UserAvatar src={stream.streamer.avatar} name={name} size={22} className="size-[22px] shrink-0 md:hidden" />}
       <span className="truncate">
         {name}
         {coHosts.length > 0 && (
@@ -109,7 +111,7 @@ export function StreamCard({
         <SealCheck
           size={12}
           weight="fill"
-          className="shrink-0 text-sky-400"
+          className="shrink-0 text-chili-hi"
           aria-label="Verified streamer"
         />
       )}
@@ -135,20 +137,20 @@ export function StreamCard({
   return (
     <div ref={ref} className={cn("group", className)}>
       {thumb}
-      <div className={cn("mt-2.5 flex items-start gap-2.5", variant === "large" && "mt-3")}>
+      <div className="mt-2 flex items-start gap-3 md:mt-3">
         <Link
           href={channelHref}
-          className={cn("flex shrink-0", coHosts.length > 0 && "-space-x-3")}
+          className={cn("flex shrink-0", variant !== "large" && "max-md:hidden", coHosts.length > 0 && "-space-x-3")}
           aria-label={`${name}'s channel`}
         >
           <UserAvatar
             src={stream.streamer.avatar}
             name={name}
-            size={variant === "large" ? 34 : 30}
+            size={variant === "large" ? 34 : 32}
             className={cn(
               "shrink-0 transition-opacity hover:opacity-80",
               coHosts.length > 0 && "relative z-10 ring-2 ring-background",
-              variant === "large" ? "size-[34px]" : "size-[30px]"
+              variant === "large" ? "size-[34px]" : "size-8"
             )}
           />
           {coHosts.slice(0, 2).map((g) => (
@@ -156,10 +158,10 @@ export function StreamCard({
               key={g.username}
               src={g.avatar}
               name={g.username}
-              size={variant === "large" ? 34 : 30}
+              size={variant === "large" ? 34 : 32}
               className={cn(
                 "shrink-0 ring-2 ring-background",
-                variant === "large" ? "size-[34px]" : "size-[30px]"
+                variant === "large" ? "size-[34px]" : "size-8"
               )}
             />
           ))}
@@ -168,8 +170,9 @@ export function StreamCard({
           <Link href={streamHref}>
             <h3
               className={cn(
-                "truncate font-semibold text-foreground transition-colors group-hover:text-foreground/80",
-                variant === "large" ? "text-[15px]" : "text-[14px]"
+                "font-semibold text-foreground transition-colors group-hover:text-foreground/80",
+                // Figma: 16/22 on a computer; phones wrap to two lines at 14.
+                variant === "large" ? "truncate text-base" : "line-clamp-2 text-sm leading-snug md:truncate md:text-base md:leading-[22px]"
               )}
             >
               {stream.title}
@@ -178,7 +181,7 @@ export function StreamCard({
           {nameLine}
           <Link
             href={`/browse?category=${encodeURIComponent(stream.category)}`}
-            className="mt-px block w-fit max-w-full truncate text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
+            className="mt-0.5 block w-fit max-w-full truncate text-xs font-medium text-muted-foreground transition-colors hover:text-foreground md:text-sm"
           >
             {stream.category}
           </Link>

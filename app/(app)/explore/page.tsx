@@ -7,7 +7,6 @@ import { useTheme } from "@/lib/theme";
 import { Empty } from "@/components/app/empty";
 import { SelectField } from "@/components/ui/select-field";
 import { StreamCard } from "@/components/app/stream-card";
-import { EventCard } from "@/components/app/event-card";
 import { CategoryCard } from "@/components/app/category-card";
 import { ChannelCard } from "@/components/app/channel-card";
 import { Shelf, LiveDot } from "@/components/app/shelf";
@@ -361,7 +360,7 @@ export default function ExplorePage() {
   );
 
   return (
-    <div className="min-h-screen p-4 md:p-6">
+    <div className="min-h-screen p-4 md:px-8 md:pt-6 md:pb-12">
       <div className="w-full">
         {/* Header + toolbar on one line; stacks on small screens */}
         <div className={cn("mb-6 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between", !filtered && "hidden")}>
@@ -402,13 +401,12 @@ export default function ExplorePage() {
             "I wanted them above"): on Home they sit over the stage. */}
         {/* Sticky under the app's header (owner, 2026-09-28), whose height moves
             on phones as the live rings tuck away, so it's measured, not guessed. */}
-        {chipRow && (
+        {/* Figma's Home has no chips at any width: they lead a search or a picked category only. */}
+        {chipRow && filtered && (
           <div
             style={{ top: chromeH }}
             className={cn(
-              "sticky z-20 -mx-4 bg-background px-4 py-2 md:-mx-6 md:px-6",
-              // Phones keep them for a search or a picked category only: Figma's touch Home has no chips.
-              filtered ? "mb-6" : "mb-3 max-md:hidden"
+              "sticky z-20 -mx-4 mb-6 bg-background px-4 py-2 md:-mx-8 md:px-8"
             )}
           >
             {chipRow}
@@ -465,17 +463,9 @@ function RowsHome({ home, loading, categories }: { home: HomePage | null; loadin
   // The categories with someone live, most rooms first.
   const browseable = categories.filter((c) => c.live > 0).sort((a, b) => b.live - a.live || b.viewers - a.viewers);
 
-  const eventsShelf =
-    feed.events.length > 0 ? (
-      <Shelf id="events" title="Events" size="large" peek>
-        {feed.events.map((item, slot) => (
-          <EventCard key={item._id} item={item} impression={{ streamId: item._id, surface: "home", row: "events", slot }} />
-        ))}
-      </Shelf>
-    ) : null;
 
   return (
-    <div className="space-y-7 md:space-y-10">
+    <div className="space-y-7 md:space-y-8">
       {/* The stage on every width: Figma's touch Home opens on it too (its
           compact form, under 768). The Wolf race lives on the rail. */}
       <HomeStage leads={home.leads} rows={home.rows} />
@@ -499,7 +489,8 @@ function RowsHome({ home, loading, categories }: { home: HomePage | null; loadin
       )}
 
       {feed.following.length > 0 && (
-        <Shelf id="followed-live" title="Following" size="large">
+        // Computers keep follows in the rail, as Figma does; phones have no rail.
+        <Shelf id="followed-live" title="Following" size="large" className="md:hidden">
           {feed.following.map((item, slot) => (
             <StreamCard key={item._id} stream={toCard(item)} variant="large" impression={{ streamId: item._id, surface: "home", row: "followed-live", slot }} />
           ))}
@@ -510,7 +501,7 @@ function RowsHome({ home, loading, categories }: { home: HomePage | null; loadin
           box art, and the small rooms that deserve a first viewer, with the
           events after them. */}
       {feed.top.length > 0 && (
-        <Shelf id="live-now" title="Live now" rows={2} phoneGrid={4} more={{ label: "All live channels", href: "/browse" }}>
+        <Shelf id="live-now" title="Live now" phoneGrid={2} more={{ label: "All live", href: "/browse?tab=live" }}>
           {feed.top.map((item, slot) => (
             <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: "live-now", slot }} />
           ))}
@@ -533,7 +524,6 @@ function RowsHome({ home, loading, categories }: { home: HomePage | null; loadin
         </Shelf>
       )}
 
-      {eventsShelf}
     </div>
   );
 }

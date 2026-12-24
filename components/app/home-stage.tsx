@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Broadcast, CaretLeft, CaretRight, Clock, Play, SealCheck } from "@/components/icons";
+import { ArrowRight, Broadcast, CaretLeft, CaretRight, Clock, SealCheck } from "@/components/icons";
 import { formatNumber } from "@/lib/categories";
 import { formatStartsIn, LEAD_LABEL, type HomeLead, type HomeRow, type LeadReason, type RowItem } from "@/lib/discovery";
 import { HERO_PROMOS, type HeroPromo } from "@/lib/ecosystem";
@@ -113,8 +113,8 @@ export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] 
 
   if (n === 0 || !current) return null;
   const why = current.kind === "live" ? reason.get(current.item._id) : undefined;
-  // The next rooms as small pictures: a window of up to four around the one on the stage.
-  const shown = Math.min(n, 4);
+  // The next rooms as small pictures: a window of up to three around the one on the stage (Figma 01).
+  const shown = Math.min(n, 3);
   const from = Math.max(0, Math.min(idx - 1, n - shown));
   const thumbs = slides.slice(from, from + shown).map((s, j) => ({ slide: s, i: from + j }));
 
@@ -131,7 +131,7 @@ export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] 
       {/* The room: 16:9 at the card's height on a computer, full width above the words on a tablet. */}
       <div
         className={cn(
-          "relative isolate aspect-video w-full shrink-0 overflow-hidden bg-ground lg:w-[54%]",
+          "relative isolate aspect-video w-full shrink-0 overflow-hidden bg-ground lg:w-[48%]",
           current.kind === "promo" && [PROMO_THEME[current.promo.art].scope, PROMO_THEME[current.promo.art].card]
         )}
       >
@@ -183,7 +183,7 @@ export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] 
               <span className="shrink-0 truncate text-muted-foreground">· {current.item.category}</span>
             </Link>
           )}
-          <h2 className="mt-1.5 line-clamp-1 text-[17px] leading-tight font-bold tracking-[-0.01em] text-foreground">
+          <h2 className="mt-1.5 line-clamp-1 text-base leading-tight font-semibold text-foreground">
             {current.kind === "promo" ? current.promo.title : current.item.title}
           </h2>
         </div>
@@ -195,7 +195,7 @@ export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] 
       <div className="hidden min-w-0 flex-1 flex-col justify-between gap-5 p-5 md:flex lg:p-7">
         <div key={current.key} className="animate-fade-in min-w-0">
           <Eyebrow slide={current} />
-          <h2 className="mt-3 line-clamp-2 text-[clamp(1.5rem,2.2vw,2rem)] leading-[1.12] font-bold tracking-[-0.02em] text-balance text-foreground">
+          <h2 className="mt-3 line-clamp-2 text-[clamp(1.5rem,2.2vw,2rem)] leading-[1.19] font-semibold text-balance text-foreground">
             {current.kind === "promo" ? current.promo.title : current.item.title}
           </h2>
           <p className="mt-2 line-clamp-2 text-[14px] text-muted-foreground">
@@ -224,7 +224,7 @@ export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] 
                   onClick={() => pick(i)}
                   className={cn(
                     "press relative isolate h-[46px] w-[80px] overflow-hidden rounded-md bg-ground transition-[box-shadow,opacity] lg:h-[50px] lg:w-[86px]",
-                    i === idx ? "shadow-[0_0_0_2px_var(--chili)]" : "opacity-70 hover:opacity-100",
+                    i === idx ? "shadow-[0_0_0_2px_var(--chili)]" : "opacity-[0.84] hover:opacity-100",
                     slide.kind === "promo" && [PROMO_THEME[slide.promo.art].scope, PROMO_THEME[slide.promo.art].card]
                   )}
                 >
@@ -328,13 +328,13 @@ function Who({ item, live }: { item: RowItem; live: boolean }) {
   const name = item.streamerId.displayName || item.streamerId.username;
   return (
     <Link href={`/c/${item.streamerId.username}`} className="group/who mt-5 flex w-fit max-w-full items-center gap-3">
-      <UserAvatar src={item.streamerId.avatar} name={name} size={40} ring={live ? "live" : "seen"} />
+      <UserAvatar src={item.streamerId.avatar} name={name} size={44} ring={live ? "live" : "seen"} />
       <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-[15px] font-semibold text-foreground group-hover/who:underline">
+        <span className="flex items-center gap-1.5 text-base font-semibold text-foreground group-hover/who:underline">
           <span className="truncate">{name}</span>
           {item.streamerId.verified && <SealCheck size={15} weight="fill" className="shrink-0 text-chili-hi" aria-label="Verified streamer" />}
         </span>
-        <span className="block truncate text-[13px] text-muted-foreground">{item.category}</span>
+        <span className="block truncate text-sm text-muted-foreground">{item.category}</span>
       </span>
     </Link>
   );
@@ -344,7 +344,7 @@ function Who({ item, live }: { item: RowItem; live: boolean }) {
 function Action({ slide }: { slide: Slide }) {
   if (slide.kind === "live") {
     return (
-      <PillLink href={`/stream/${slide.item._id}`} variant="live" size="md" icon={<Play size={14} weight="fill" />}>
+      <PillLink href={`/stream/${slide.item._id}`} variant="live" size="lg" className="text-base">
         Watch live
       </PillLink>
     );

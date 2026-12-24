@@ -29,17 +29,18 @@ const MIN_CARD: Record<ShelfSize, number> = {
   large: 360,
   // Four to a laptop row, as the Figma handoff lays out Home.
   standard: 260,
-  compact: 132,
+  // Seven to a row on a computer, as Figma lays out Home's categories.
+  compact: 140,
 };
 
 /** How many cards show at once in the phone's sliding row. */
 const PHONE_VISIBLE: Record<ShelfSize, number> = {
   large: 1.2,
   standard: 1.2,
-  compact: 2.6,
+  compact: 3,
 };
 
-const GAP = 12;
+const GAP = 16;
 /** Space between the two rows of a two-row shelf — room for the text under a card. */
 const ROW_GAP = 20;
 const PHONE_GAP = 12;
@@ -185,7 +186,7 @@ export function Shelf({
         <div className="min-w-0">
           <h2
             id={`shelf-${id}`}
-            className="flex items-center gap-2.5 font-wide text-[17px] font-bold tracking-[-0.02em] text-foreground md:text-[19px]"
+            className="flex items-center gap-2.5 font-wide text-xl leading-7 font-semibold text-foreground md:text-[22px]"
           >
             {accent}
             <span className="truncate">{title}</span>
