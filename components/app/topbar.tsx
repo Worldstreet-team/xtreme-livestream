@@ -228,7 +228,7 @@ export function TopBar({
         )}
       >
         <div className="relative min-w-0 flex-1">
-          <MagnifyingGlass size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground/70" />
+          <MagnifyingGlass size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground/70 md:hidden" />
           <input
             ref={inputRef}
             type="search"
@@ -238,18 +238,21 @@ export function TopBar({
               setOpen(true);
             }}
             onFocus={() => setOpen(true)}
-            placeholder="Search streams, people, categories"
+            placeholder="Search creators, streams, and categories"
             aria-label="Search streams, channels and categories"
             role="combobox"
             aria-expanded={showList}
             aria-controls="topbar-typeahead"
-            className="peer h-10 w-full rounded-full bg-tint/[0.06] pr-14 pl-11 text-[14.5px] text-foreground transition-[background-color] outline-none placeholder:text-muted-foreground/60 hover:bg-tint/[0.08] focus:bg-tint/[0.1] focus:ring-2 focus:ring-ring md:h-11 [&::-webkit-search-cancel-button]:hidden"
+            className="peer h-10 w-full rounded-full bg-tint/[0.06] pr-14 pl-11 text-[14.5px] text-foreground transition-[background-color] outline-none placeholder:text-muted-foreground/60 hover:bg-tint/[0.08] focus:bg-tint/[0.1] focus:ring-2 focus:ring-ring md:h-9 md:rounded-[10px] md:border md:border-line-control md:bg-transparent md:pr-[52px] md:pl-4 md:text-sm md:hover:bg-tint/[0.04] md:focus:bg-transparent [&::-webkit-search-cancel-button]:hidden"
           />
-          {!q && (
-            <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-[8px] bg-tint/[0.07] px-2 py-1 font-mono text-[11px] font-semibold text-muted-foreground peer-focus:opacity-0 lg:block">
-              ⌘K
-            </kbd>
-          )}
+          {/* Figma: the search button on the field's right end (⌘K still focuses it). */}
+          <button
+            type="submit"
+            aria-label="Search"
+            className="absolute inset-y-0 right-0 hidden w-[42px] items-center justify-center rounded-r-[10px] border-l border-line-control text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground md:flex"
+          >
+            <MagnifyingGlass size={18} />
+          </button>
           {q && (
             <button
               type="button"
@@ -258,10 +261,20 @@ export function TopBar({
                 setOpen(false);
               }}
               aria-label="Clear search"
-              className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground/70 hover:text-foreground"
+              className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground/70 hover:text-foreground md:right-[50px]"
             >
               <X size={14} />
             </button>
+          )}
+          {/* Figma dims the page behind the results; a tap on it closes them. */}
+          {showList && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Dismiss search"
+              onClick={() => setOpen(false)}
+              className="animate-fade-in fixed inset-x-0 top-14 bottom-0 z-30 cursor-default bg-black/50 md:top-16"
+            />
           )}
           {showList && (
             // Figma's search results (01 / Viewer, "Search · Football"): Creators, Categories and Live streams,
@@ -434,10 +447,10 @@ export function TopBar({
             <a
               href={SIGN_IN_URL}
               aria-label="Sign in"
-              className="press flex size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-control text-sm font-semibold text-foreground transition-colors hover:bg-control-hover md:size-10 xl:h-9 xl:w-auto xl:px-4"
+              className="press flex size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-chili text-sm font-semibold text-white transition-colors hover:bg-chili-hi md:h-10 md:w-auto md:px-5 md:text-base md:font-medium"
             >
-              <SignIn size={15} />
-              <span className="hidden xl:inline">Sign in</span>
+              <SignIn size={15} className="md:hidden" />
+              <span className="hidden md:inline">Sign in</span>
             </a>
           </Tip>
           <button
