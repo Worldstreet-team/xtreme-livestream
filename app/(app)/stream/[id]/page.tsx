@@ -3563,14 +3563,19 @@ export default function StreamPage({
 
             {/* Offline fallback */}
             {!stream.isLive && (
+              // Figma "Playback / Stream ended": who and what, and the way to their channel.
               <div className="absolute inset-0 flex items-center justify-center bg-black/80">
-                <div className="text-center">
-                  <p className="font-wide text-[19px] font-bold tracking-[-0.02em] text-white/75">
-                    Stream ended
+                <div className="px-6 text-center">
+                  <p className="text-[22px] font-semibold text-white">Stream ended</p>
+                  <p className="mt-1.5 text-sm text-white/60">
+                    {hostName} · {stream.title}
                   </p>
-                  <p className="mt-1 text-sm text-white/45">
-                    This stream is no longer live
-                  </p>
+                  <Link
+                    href={`/c/${streamer.username}`}
+                    className="press mt-5 inline-flex h-10 items-center rounded-full bg-white/[0.12] px-5 text-sm font-medium text-white hover:bg-white/[0.18]"
+                  >
+                    Back to channel
+                  </Link>
                 </div>
               </div>
             )}
@@ -3583,17 +3588,27 @@ export default function StreamPage({
             {hostAway
               ? brbCard
               : stream.isLive && (connected || rejoining) && !hasVideo && !radio && !playbackError && !stream.scene?.card && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/80">
-                    <div className="px-6 text-center">
-                      <Spinner className="mx-auto size-7 text-white/70" />
-                      <p className="mt-4 font-wide text-[19px] font-bold tracking-[-0.02em] text-white/85">
-                        {rejoining ? "Reconnecting you…" : "Waiting for the broadcaster"}
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/70">
+                    {/* Figma "Playback / Reconnecting": a card, the chat stays open, and Retry now. */}
+                    <div className={cn("px-6 text-center", rejoining && "w-[340px] max-w-[90%] rounded-[16px] bg-surface/95 py-6 backdrop-blur-sm")}>
+                      {rejoining ? <CellSignalLow size={28} weight="fill" className="mx-auto text-ember-hi" /> : <Spinner className="mx-auto size-7 text-white/70" />}
+                      <p className={cn("mt-3", rejoining ? "text-lg font-semibold text-foreground" : "mt-4 font-wide text-[19px] font-bold tracking-[-0.02em] text-white/85")}>
+                        {rejoining ? "Reconnecting…" : "Waiting for the broadcaster"}
                       </p>
-                      <p className="mt-1 text-sm text-white/50">
+                      <p className={cn("mt-1 text-sm", rejoining ? "text-muted-foreground" : "text-white/50")}>
                         {rejoining
-                          ? "Your connection dropped — getting you back in."
+                          ? "Chat is still open. Getting you back in."
                           : "The video appears here the moment they start sending."}
                       </p>
+                      {rejoining && (
+                        <button
+                          type="button"
+                          onClick={() => setRejoinNonce((n) => n + 1)}
+                          className="press mt-4 inline-flex h-10 items-center rounded-full bg-control px-5 text-sm font-medium text-foreground hover:bg-control-hover"
+                        >
+                          Retry now
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}

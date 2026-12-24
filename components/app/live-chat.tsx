@@ -9,6 +9,7 @@ import {
   ArrowDown,
   ArrowUp,
   ChatCircleDots,
+  Lock,
   Clock,
   Flag,
   Gift,
@@ -1723,7 +1724,10 @@ export function LiveChat({
           </div>
           </div>
         ) : overlay ? null : (
-          <p className="py-2 text-center text-[12px] text-muted-foreground/60">Chat is offline — the stream has ended</p>
+          <p className="flex items-center justify-center gap-1.5 py-3 text-center text-[13px] text-muted-foreground">
+            <Lock size={16} />
+            Chat closed
+          </p>
         )}
       </div>
 
