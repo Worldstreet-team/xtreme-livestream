@@ -4914,13 +4914,14 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         {idle && (
           <div className="absolute inset-0 overflow-hidden">
             <div className="absolute inset-0 bg-surface" />
-            <BrandMark size={360} className="absolute -right-16 -bottom-20 opacity-[0.06]" />
+            {/* On a computer the stage is Figma's plain waiting card (02, 22); elsewhere the lit set. */}
+            {!gridded && <BrandMark size={360} className="absolute -right-16 -bottom-20 opacity-[0.06]" />}
             <div className={cn("absolute inset-0 flex items-center justify-center px-8 text-center", mode === "phone" && "pb-60")}>
               <div className="max-w-md">
-                <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-white/[0.08]">
-                  {source === "camera" ? (camIssue && camIssue !== "waiting" ? <VideoCameraSlash size={28} weight="fill" /> : <VideoCamera size={28} weight="fill" />) : source === "screen" ? <Monitor size={28} weight="fill" /> : <Broadcast size={28} weight="fill" />}
+                <span className={cn("mx-auto flex items-center justify-center", gridded ? "size-10 text-subtle" : "size-16 rounded-full bg-white/[0.08]")}>
+                  {source === "camera" ? (camIssue && camIssue !== "waiting" ? <VideoCameraSlash size={28} weight="fill" /> : <VideoCamera size={28} weight="fill" />) : source === "screen" ? <Monitor size={28} weight="fill" /> : gridded ? <SignalStream size={28} /> : <Broadcast size={28} weight="fill" />}
                 </span>
-                <p className="mt-5 font-wide text-[clamp(1.5rem,2.8vw,2.25rem)] leading-[1.05] font-bold tracking-[-0.035em] text-balance">
+                <p className={cn("text-balance", gridded ? "mt-3 text-xl font-medium text-foreground" : "mt-5 font-wide text-[clamp(1.5rem,2.8vw,2.25rem)] leading-[1.05] font-bold tracking-[-0.035em]")}>
                   {source === "camera"
                     ? camIssue === "denied"
                       ? "Your camera is blocked"
@@ -4933,7 +4934,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
                       ? "Your screen is the stage"
                       : "Stream from OBS or any encoder"}
                 </p>
-                <p className="mx-auto mt-3 max-w-[40ch] text-[14px] leading-relaxed text-white/60">
+                <p className={cn("mx-auto max-w-[40ch] leading-relaxed", gridded ? "mt-2 text-sm text-muted-foreground" : "mt-3 text-[14px] text-white/60")}>
                   {source === "camera"
                     ? camIssue === "denied"
                       ? "The browser said no to the camera. Allow it for this site — the camera icon in the address bar — then turn it on here."
@@ -4944,7 +4945,9 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
                           : "Allow camera and microphone access when the browser asks. Your preview appears here."
                     : source === "screen"
                       ? "The share picker opens the moment you go live, so nothing is captured before you say so."
-                      : "Your server URL and stream key are in More, under Source. Set them once in OBS or vMix — they never change."}
+                      : gridded
+                        ? "Copy your server URL and stream key from Source & shape, set them once in OBS or vMix, then go live. Your encoder's picture appears here as you start."
+                        : "Your server URL and stream key are in More, under Source. Set them once in OBS or vMix — they never change."}
                 </p>
                 {source === "camera" &&
                   (camIssue && camIssue !== "waiting" ? (
