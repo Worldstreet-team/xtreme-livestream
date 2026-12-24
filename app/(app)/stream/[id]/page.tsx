@@ -25,6 +25,7 @@ import {
   VideoCamera,
   HandWaving,
   Check,
+  Gift,
   Info,
   Ticket,
 } from "@/components/icons";
@@ -42,7 +43,7 @@ import { signInHref } from "@/lib/auth-urls";
 import { BattleBar, BattleStage } from "@/components/app/battle-bar";
 import { BattleResultSheet } from "@/components/app/battle-result-card";
 import { GiftEffects, type GiftEffectsHandle } from "@/components/app/gift-effects";
-import { GiftBar } from "@/components/app/gift-bar";
+import { GiftBar, openGifts } from "@/components/app/gift-bar";
 import { SetStinger } from "@/components/app/set-stinger";
 import { anchorsListener, useAnchorFeed } from "@/lib/face-anchors";
 import { brandWithSet, setById } from "@/lib/sets";
@@ -3878,60 +3879,62 @@ export default function StreamPage({
             {stageState === "backstage" && backstageOpen && (
               <div className="mb-5 rounded-[12px] bg-surface p-4">{backstagePanel}</div>
             )}
-            <h1 className="font-wide text-[21px] leading-tight font-bold tracking-[-0.025em] text-balance text-foreground sm:text-[24px]">
-              {stream.title}
-            </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-1">
-              <Link href={`/browse?category=${encodeURIComponent(stream.category)}`} className="press mr-1">
-                <Badge variant="muted" size="md" className="transition-colors hover:bg-white/[0.1] hover:text-foreground">
-                  {stream.category}
-                </Badge>
-              </Link>
-              {sponsorOnAir && (
-                // The disclosure stands even where the card itself can't be shown.
-                <span
-                  title={`${hostName} is paid to promote ${sponsorOnAir.name}`}
-                  className="mr-1 inline-flex h-7 items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 text-xs font-semibold text-foreground/85"
-                >
-                  <Info size={13} className="text-muted-foreground" />
-                  Includes paid promotion
-                </span>
-              )}
-              {stream.tags.map((tag) => (
-                <Link
-                  key={tag}
-                  href={`/browse?tab=live&tag=${encodeURIComponent(tag)}`}
-                  className="press rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
-                >
-                  #{tag}
-                </Link>
-              ))}
-            </div>
-
-            {/* The host and everything you can do here, on one row. The host
-                links to the channel: it's the one place on the page that
-                names them, so it has to reach everything else they've
-                streamed. */}
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-              <div className="flex min-w-0 items-center gap-4">
-                <Link href={`/c/${streamer.username}`} className="group flex min-w-0 items-center gap-3">
+            {/* Figma "Watch / Controls at rest": the host on the left — a 60px face, the name at 20/600 with
+                their allies, the title at 16/500, then the category in brand and the tags — and the actions
+                on the right. The host links to the channel: it's the one place on the page that names them. */}
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+              <div className="flex min-w-0 items-start gap-4">
+                <Link href={`/c/${streamer.username}`} className="group shrink-0" aria-label={`${hostName}'s channel`}>
                   <UserAvatar
                     src={streamer.avatar}
                     name={hostName}
-                    size={46}
+                    size={60}
                     ring={stream.isLive ? "live" : "seen"}
                     className="transition-transform duration-300 group-hover:scale-[1.04]"
                   />
-                  <span className="min-w-0 leading-tight">
-                    <span className="block truncate font-wide text-[16px] font-bold tracking-[-0.02em] text-foreground">
-                      {hostName}
-                    </span>
-                    <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground tabular-nums">
-                      {formatNumber(streamer.followers)} allies
-                    </span>
-                  </span>
                 </Link>
+                <div className="min-w-0">
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <Link href={`/c/${streamer.username}`} className="truncate text-xl font-semibold text-foreground hover:underline">
+                      {hostName}
+                    </Link>
+                    <span className="text-sm text-muted-foreground tabular-nums">{formatNumber(streamer.followers)} allies</span>
+                  </span>
+                  <h1 className="mt-1 text-base font-medium text-balance text-foreground">{stream.title}</h1>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Link href={`/browse?category=${encodeURIComponent(stream.category)}`} className="mr-1 text-sm font-medium text-chili-hi hover:underline">
+                      {stream.category}
+                    </Link>
+                    {sponsorOnAir && (
+                      // The disclosure stands even where the card itself can't be shown.
+                      <span
+                        title={`${hostName} is paid to promote ${sponsorOnAir.name}`}
+                        className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 text-xs font-semibold text-foreground/85"
+                      >
+                        <Info size={13} className="text-muted-foreground" />
+                        Includes paid promotion
+                      </span>
+                    )}
+                    {stream.tags.map((tag) => (
+                      <Link
+                        key={tag}
+                        href={`/browse?tab=live&tag=${encodeURIComponent(tag)}`}
+                        className="press inline-flex h-7 items-center rounded-full bg-control px-2.5 text-xs font-medium text-foreground/85 transition-colors hover:bg-control-hover"
+                      >
+                        {tag}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 {allyButton("md")}
+                {/* Figma: Gift sits beside Follow. */}
+                {stream.isLive && !isOwner && !preview.on && (
+                  <Pill size="md" variant="live" icon={<Gift size={16} weight="fill" />} onClick={() => openGifts()} className="shadow-none!">
+                    Gift
+                  </Pill>
+                )}
                 {!preview.on && <MessageButton username={streamer.username} name={hostName} context={streamContext(stream)} />}
               </div>
               <div className="flex flex-wrap items-center gap-2">

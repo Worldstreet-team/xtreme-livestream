@@ -1319,7 +1319,7 @@ export function LiveChat({
           <header className="flex h-12 shrink-0 items-center justify-between gap-2 px-4">
             <div className="flex min-w-0 items-center gap-2">
               <ChatCircleDots size={16} weight="fill" className="shrink-0 text-muted-foreground" />
-              <h3 className="text-[14px] font-semibold text-foreground">Stream chat</h3>
+              <h3 className="text-[14px] font-semibold text-foreground">Live chat</h3>
               {rules.shield ? (
                 <span className="flex items-center gap-1 rounded-full bg-ember/[0.14] px-2 py-0.5 text-[11px] font-semibold text-ember-hi">
                   <ShieldStar size={11} weight="fill" />
