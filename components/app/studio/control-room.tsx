@@ -88,6 +88,9 @@ export function SessionBar({
         <span className="flex h-8 items-center rounded-full bg-ember px-3.5 text-xs font-bold tracking-[0.06em] text-on-ember" title="A practice run: nobody can find or join this room">
           PRACTICE
         </span>
+      ) : reconnecting ? (
+        // Figma 07: the LIVE pill says what's happening while the signal is out.
+        <span className="flex h-8 items-center rounded-full bg-ember/15 px-3.5 text-sm font-medium text-ember-hi">Reconnecting</span>
       ) : (
         <span className="flex h-8 w-16 items-center justify-center rounded-full bg-chili text-sm font-semibold text-white">LIVE</span>
       )}
@@ -96,12 +99,6 @@ export function SessionBar({
         <span className="flex items-center gap-1 font-mono text-[11px] font-bold tracking-[0.06em] text-chili-hi" title="This broadcast is being recorded for a replay">
           <span className="size-1.5 rounded-full bg-chili" />
           REC
-        </span>
-      )}
-      {reconnecting && (
-        <span className="flex h-6 items-center gap-1.5 rounded-full bg-surface-elevated px-2.5 text-xs font-medium text-ember-hi">
-          <span className="size-1.5 animate-pulse rounded-full bg-ember" />
-          Reconnecting
         </span>
       )}
       <div className="ml-3 flex min-w-0 items-center gap-3">
@@ -134,18 +131,30 @@ export function SessionBar({
 
 /* ── Stage header and capture controls ────────────────────────────────── */
 
-export function StageHeader({ sceneName, onPreview, privateMode = false }: { sceneName: string; onPreview: () => void; /** Before going live (Figma 02): only you see it. */ privateMode?: boolean }) {
+export function StageHeader({
+  sceneName,
+  onPreview,
+  privateMode = false,
+  reconnecting = false,
+}: {
+  sceneName: string;
+  onPreview: () => void;
+  /** Before going live (Figma 02): only you see it. */
+  privateMode?: boolean;
+  /** Figma 07: the signal is out for a moment. */
+  reconnecting?: boolean;
+}) {
   return (
     <div className="flex h-12 shrink-0 items-center justify-between">
       <div className="relative flex h-full items-center gap-3">
-        <span className="flex items-center gap-2 text-sm font-medium text-chili-hi">
+        <span className={cn("flex items-center gap-2 text-sm font-medium", reconnecting ? "text-ember-hi" : "text-chili-hi")}>
           {privateMode ? <Lock size={20} /> : <SignalStream size={20} />}
-          {privateMode ? "Private preview" : "On air"}
+          {privateMode ? "Private preview" : reconnecting ? "Reconnecting" : "On air"}
         </span>
         <span aria-hidden className="h-5 w-px bg-line" />
         <span className="text-base font-semibold text-foreground">{sceneName}</span>
         {/* The tally: what's under it is what viewers see. */}
-        <span aria-hidden className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-chili" />
+        <span aria-hidden className={cn("absolute right-0 bottom-0 left-0 h-0.5 rounded-full", reconnecting ? "bg-ember" : "bg-chili")} />
       </div>
       <Button variant="ghost" size="sm" onClick={onPreview} className="font-medium">
         <Eye size={20} />
@@ -513,7 +522,7 @@ export function QuickActions({ brb, onEdit, onTestAlert, onMarker, onBrb }: { br
 
 /* ── Live activity ────────────────────────────────────────────────────── */
 
-export type ActivityKind = "start" | "marker" | "scene" | "gift" | "alert" | "guest";
+export type ActivityKind = "start" | "marker" | "scene" | "gift" | "alert" | "guest" | "signal";
 export interface ActivityItem {
   id: string;
   kind: ActivityKind;
@@ -536,6 +545,7 @@ const KIND_ICON: Record<ActivityKind, (p: { size?: number; className?: string })
   gift: Gift,
   alert: Bell,
   guest: HandWaving,
+  signal: Pulse,
 };
 
 export function LiveActivity({ items }: { items: ActivityItem[] }) {

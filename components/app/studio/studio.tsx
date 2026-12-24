@@ -1744,10 +1744,14 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
     // does disconnect goes to onRoomGone, which decides whether to rejoin.
     // Events from a room this tab already replaced or left are old news.
     room.on(RoomEvent.Reconnecting, () => {
-      if (roomRef.current === room) setConn("reconnecting");
+      if (roomRef.current !== room) return;
+      setConn("reconnecting");
+      logActivity("signal", "Reconnecting");
     });
     room.on(RoomEvent.Reconnected, () => {
-      if (roomRef.current === room) setConn("live");
+      if (roomRef.current !== room) return;
+      setConn("live");
+      logActivity("signal", "Back on air");
     });
     room.on(RoomEvent.Disconnected, (reason?: DisconnectReasonType) => {
       if (roomRef.current !== room) return;
@@ -4787,7 +4791,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
             </div>
           )}
           <div style={place.style.previewHead} className="min-w-0 px-4 pt-1">
-            <StageHeader sceneName={sceneName} onPreview={() => setProgramPreview(true)} />
+            <StageHeader sceneName={sceneName} reconnecting={source !== "obs" && conn !== "live"} onPreview={() => setProgramPreview(true)} />
           </div>
         </>
       )}
@@ -4978,7 +4982,28 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
 
         {/* Off the air for a moment: the connection is healing, or the
             studio is getting back in. The stream holds meanwhile. */}
-        {isLive && source !== "obs" && (conn !== "live" || needsReshare) && (
+        {/* Figma 07 on a computer: the picture stays, with the state in a bar along its foot. */}
+        {control && source !== "obs" && (conn !== "live" || needsReshare) && (
+          <div role="status" className="absolute inset-x-3 bottom-3 z-30 flex min-h-14 items-center gap-4 rounded-[10px] bg-surface/95 px-4 py-2.5 backdrop-blur-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium text-ember-hi">{needsReshare && conn === "live" ? "Share your screen again" : conn === "reconnecting" ? "Reconnecting" : "Connection lost"}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {needsReshare && conn === "live"
+                  ? "You're back in the room; the browser needs a click to share again."
+                  : conn === "reconnecting"
+                    ? "Hang on — this usually takes a few seconds."
+                    : `Viewers see "Be right back" for up to ${Math.round(graceMs / 60_000)} minutes while the studio gets back in. Keep this tab open.`}
+              </span>
+            </span>
+            {needsReshare && conn === "live" && (
+              <Button variant="live" size="sm" onClick={() => void reshareScreen()}>
+                <MonitorArrowUp size={16} />
+                Share screen
+              </Button>
+            )}
+          </div>
+        )}
+        {isLive && !control && source !== "obs" && (conn !== "live" || needsReshare) && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/80">
             <div className="max-w-sm px-6 text-center">
               <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-ember/15 text-ember-hi">
