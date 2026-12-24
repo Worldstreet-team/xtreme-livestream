@@ -6,13 +6,14 @@ import { PlatformDots } from "@/components/platform-dots";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MagnifyingGlass, SignIn, X, ArrowLeft, SidebarSimple } from "@/components/icons";
+import { MagnifyingGlass, SignIn, X, SidebarSimple } from "@/components/icons";
 import { VividLauncher } from "@/components/vivid/vivid-voice-control";
 import { PointsChip } from "@/components/app/points-chip";
 import { apiFetch } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useUnreadThreads } from "@/lib/messaging";
-import { CATEGORY_GROUPS } from "@/lib/categories";
+import { CATEGORY_GROUPS, formatNumber } from "@/lib/categories";
+import { StreamArt } from "@/components/app/stream-art";
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { NotificationsBell } from "@/components/app/notifications-bell";
@@ -43,12 +44,29 @@ import { Tip } from "@/components/ui/tip";
  */
 
 
+/** A channel from /api/users/search (the server's `channels`), with its live stream when it's on air. */
 interface ChannelHit {
   id: string;
   username: string;
   displayName: string;
   avatar: string;
   isLive: boolean;
+  stream: { id: string; title: string; category: string; viewers: number } | null;
+}
+
+/** A live stream from /api/streams?live=true&search=, by title. */
+interface StreamHit {
+  _id: string;
+  title: string;
+  category: string;
+  viewers: number;
+  thumbnailUrl: string | null;
+  streamerId: { username: string; displayName: string };
+}
+
+/** Figma's search results: a group's small heading. */
+function GroupHeading({ children }: { children: React.ReactNode }) {
+  return <p className="flex h-7 items-center px-2 text-xs leading-4 font-semibold text-muted-foreground">{children}</p>;
 }
 
 /** A round icon button, the phone bar's unit. */
@@ -72,6 +90,9 @@ export function TopBar({
   // Phones: the search row over the bar.
   const [searchOpen, setSearchOpen] = useState(false);
   const [channels, setChannels] = useState<ChannelHit[]>([]);
+  const [streamHits, setStreamHits] = useState<StreamHit[]>([]);
+  // Live count and cover (its busiest stream's picture) per category, fetched once the first time search opens.
+  const [liveByCategory, setLiveByCategory] = useState<Map<string, { live: number; cover: string | null }> | null>(null);
   const boxRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -112,15 +133,28 @@ export function TopBar({
     if (term.length < 2) return;
     let cancelled = false;
     const t = setTimeout(() => {
-      apiFetch<{ success: boolean; data: { users: ChannelHit[] } }>(`/api/users/search?q=${encodeURIComponent(term)}&limit=5`)
-        .then((r) => !cancelled && setChannels(r.data.users))
+      apiFetch<{ success: boolean; data: { channels: ChannelHit[] } }>(`/api/users/search?q=${encodeURIComponent(term)}&limit=3`)
+        .then((r) => !cancelled && setChannels(r.data.channels ?? []))
         .catch(() => !cancelled && setChannels([]));
+      // Live streams whose title matches, as Explore's search finds them.
+      apiFetch<{ success: boolean; data: { streams: StreamHit[] } }>(
+        `/api/streams?live=true&search=${encodeURIComponent(term)}&sort=viewers&limit=3`
+      )
+        .then((r) => !cancelled && setStreamHits(r.data.streams ?? []))
+        .catch(() => !cancelled && setStreamHits([]));
     }, 150);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
   }, [q]);
+
+  useEffect(() => {
+    if (!open || liveByCategory) return;
+    apiFetch<{ success: boolean; data: { categories: { category: string; live: number; cover: string | null }[] } }>(`/api/streams/categories`)
+      .then((r) => setLiveByCategory(new Map(r.data.categories.map((c) => [c.category, { live: c.live, cover: c.cover }]))))
+      .catch(() => setLiveByCategory(new Map()));
+  }, [open, liveByCategory]);
 
   useEffect(() => {
     if (!open) return;
@@ -134,7 +168,7 @@ export function TopBar({
   const categories = useMemo(() => {
     const term = q.trim().toLowerCase();
     if (term.length < 2) return [];
-    return CATEGORY_GROUPS.flatMap((g) => g.topics).filter((t) => t.toLowerCase().includes(term)).slice(0, 5);
+    return CATEGORY_GROUPS.flatMap((g) => g.topics).filter((t) => t.toLowerCase().includes(term)).slice(0, 3);
   }, [q]);
 
   const submit = (e: React.FormEvent) => {
@@ -150,7 +184,12 @@ export function TopBar({
 
   // Stale hits from a longer term are dropped rather than cleared in an effect.
   const hits = q.trim().length >= 2 ? channels : [];
-  const showList = open && q.trim().length >= 2 && (hits.length > 0 || categories.length > 0);
+  const liveHits = q.trim().length >= 2 ? streamHits : [];
+  const showList = open && q.trim().length >= 2 && (hits.length > 0 || categories.length > 0 || liveHits.length > 0);
+  const close = () => {
+    setOpen(false);
+    setSearchOpen(false);
+  };
 
   return (
     <header className="relative flex h-14 shrink-0 items-center justify-between gap-2 px-3.5 max-md:liquid-glass md:grid md:bg-sidebar md:h-16 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-4 md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(200px,520px)_minmax(max-content,1fr)] lg:gap-5">
@@ -188,17 +227,6 @@ export function TopBar({
             : "hidden"
         )}
       >
-        <button
-          type="button"
-          onClick={() => {
-            setSearchOpen(false);
-            setOpen(false);
-          }}
-          aria-label="Close search"
-          className="flex size-9 shrink-0 items-center justify-center rounded-full text-foreground md:hidden"
-        >
-          <ArrowLeft size={20} />
-        </button>
         <div className="relative min-w-0 flex-1">
           <MagnifyingGlass size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground/70" />
           <input
@@ -215,7 +243,7 @@ export function TopBar({
             role="combobox"
             aria-expanded={showList}
             aria-controls="topbar-typeahead"
-            className="peer h-10 w-full rounded-full bg-tint/[0.06] pr-14 pl-11 text-[14.5px] text-foreground transition-[background-color] outline-none placeholder:text-muted-foreground/60 hover:bg-tint/[0.08] focus:bg-tint/[0.1] md:h-11 [&::-webkit-search-cancel-button]:hidden"
+            className="peer h-10 w-full rounded-full bg-tint/[0.06] pr-14 pl-11 text-[14.5px] text-foreground transition-[background-color] outline-none placeholder:text-muted-foreground/60 hover:bg-tint/[0.08] focus:bg-tint/[0.1] focus:ring-2 focus:ring-ring md:h-11 [&::-webkit-search-cancel-button]:hidden"
           />
           {!q && (
             <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-[8px] bg-tint/[0.07] px-2 py-1 font-mono text-[11px] font-semibold text-muted-foreground peer-focus:opacity-0 lg:block">
@@ -236,47 +264,118 @@ export function TopBar({
             </button>
           )}
           {showList && (
+            // Figma's search results (01 / Viewer, "Search · Football"): Creators, Categories and Live streams,
+            // each under its small heading, a hairline between groups.
             <div
               id="topbar-typeahead"
               role="listbox"
-              className="animate-rise absolute top-full right-0 left-0 z-40 mt-2 overflow-hidden rounded-panel bg-popover py-1.5 shadow-popover"
+              className="animate-rise absolute top-full right-0 left-0 z-40 mt-2 flex max-md:-right-[52px] max-h-[min(70dvh,560px)] flex-col gap-1 overflow-y-auto rounded-2xl border border-line bg-canvas-subtle p-3 shadow-popover"
             >
-              {hits.map((c) => (
-                <Link
-                  key={c.id}
-                  role="option"
-                  aria-selected={false}
-                  href={`/c/${c.username}`}
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-3 px-3.5 py-2 transition-colors hover:bg-tint/[0.05]"
-                >
-                  <span className="relative shrink-0">
-                    <UserAvatar src={c.avatar} name={c.displayName || c.username} size={28} className="size-7" />
-                    {c.isLive && <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-red-500 ring-2 ring-popover" />}
-                  </span>
-                  <span className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-sm font-medium text-foreground">{c.displayName || c.username}</span>
-                    <span className="truncate text-xs text-muted-foreground">@{c.username}{c.isLive ? " · Live" : ""}</span>
-                  </span>
-                </Link>
-              ))}
-              {categories.map((cat) => (
-                <Link
-                  key={cat}
-                  role="option"
-                  aria-selected={false}
-                  href={`/browse?category=${encodeURIComponent(cat)}`}
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-3 px-3.5 py-2 text-sm text-foreground/90 transition-colors hover:bg-tint/[0.05]"
-                >
-                  <MagnifyingGlass size={14} className="shrink-0 text-muted-foreground/60" />
-                  <span className="truncate">{cat}</span>
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground/60">Category</span>
-                </Link>
-              ))}
+              {hits.length > 0 && (
+                <>
+                  <GroupHeading>Creators</GroupHeading>
+                  {hits.map((c) => (
+                    <Link
+                      key={c.id}
+                      role="option"
+                      aria-selected={false}
+                      href={c.stream ? `/stream/${c.stream.id}` : `/c/${c.username}`}
+                      onClick={close}
+                      className="flex h-14 shrink-0 items-center gap-3 rounded-xl px-3 transition-colors hover:bg-tint/[0.05]"
+                    >
+                      <UserAvatar src={c.avatar} name={c.displayName || c.username} size={32} className="size-8 shrink-0" />
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate text-sm leading-5 font-semibold text-foreground">{c.displayName || c.username}</span>
+                        <span className="truncate text-xs leading-4 text-muted-foreground">{c.stream ? c.stream.category : `@${c.username}`}</span>
+                      </span>
+                      {c.stream && (
+                        <span className="flex shrink-0 items-center gap-[5px] text-xs leading-4 font-medium text-subtle">
+                          <span aria-hidden className="size-[7px] rounded-full bg-red-600" />
+                          <span className="sr-only">Live, </span>
+                          {formatNumber(c.stream.viewers)}
+                          <span className="sr-only"> watching</span>
+                        </span>
+                      )}
+                    </Link>
+                  ))}
+                </>
+              )}
+              {categories.length > 0 && (
+                <>
+                  {hits.length > 0 && <div aria-hidden className="h-px shrink-0 bg-line-subtle" />}
+                  <GroupHeading>Categories</GroupHeading>
+                  {categories.map((cat) => {
+                    const { live, cover } = liveByCategory?.get(cat) ?? { live: 0, cover: null };
+                    return (
+                      <Link
+                        key={cat}
+                        role="option"
+                        aria-selected={false}
+                        href={`/browse?category=${encodeURIComponent(cat)}`}
+                        onClick={close}
+                        className="flex h-14 shrink-0 items-center gap-3 rounded-xl px-3 transition-colors hover:bg-tint/[0.05]"
+                      >
+                        {/* Its busiest live stream's picture; our generated cover when nobody's live in it. */}
+                        <StreamArt
+                          src={cover}
+                          category={cat}
+                          alt=""
+                          size={{ w: 60, h: 80 }}
+                          className="relative h-10 w-[30px] shrink-0 overflow-hidden rounded-[4px] bg-control"
+                        />
+                        <span className="truncate text-sm leading-5 font-semibold text-foreground">{cat}</span>
+                        {live > 0 && <span className="shrink-0 text-xs leading-4 font-medium text-muted-foreground">{live} live</span>}
+                      </Link>
+                    );
+                  })}
+                </>
+              )}
+              {liveHits.length > 0 && (
+                <>
+                  {(hits.length > 0 || categories.length > 0) && <div aria-hidden className="h-px shrink-0 bg-line-subtle" />}
+                  <GroupHeading>Live streams</GroupHeading>
+                  {liveHits.map((st) => (
+                    <Link
+                      key={st._id}
+                      role="option"
+                      aria-selected={false}
+                      href={`/stream/${st._id}`}
+                      onClick={close}
+                      className="flex h-[60px] shrink-0 items-center gap-3 rounded-xl px-2 transition-colors hover:bg-tint/[0.05]"
+                    >
+                      <StreamArt
+                        src={st.thumbnailUrl}
+                        category={st.category}
+                        alt=""
+                        seed={st._id}
+                        size={{ w: 160, h: 90 }}
+                        className="relative h-[45px] w-20 shrink-0 overflow-hidden rounded-lg bg-control"
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate text-sm leading-5 font-semibold text-foreground">{st.title}</span>
+                        <span className="truncate text-xs leading-4 text-subtle">
+                          {st.streamerId.displayName || st.streamerId.username} · {formatNumber(st.viewers)} watching
+                        </span>
+                      </span>
+                    </Link>
+                  ))}
+                </>
+              )}
             </div>
           )}
         </div>
+        {/* Phones, as Figma's touch search draws it: the field, then a close on the right. */}
+        <button
+          type="button"
+          onClick={() => {
+            setSearchOpen(false);
+            setOpen(false);
+          }}
+          aria-label="Close search"
+          className="press relative flex size-11 shrink-0 items-center justify-center rounded-full text-foreground md:hidden"
+        >
+          <X size={20} />
+        </button>
       </form>
 
       {/* Right: Vivid, the bell, the dots, you. Signed out on a phone the 44px Sign in button is the one thing a visitor needs; the rest of the account is in the menu mark on the left. */}
