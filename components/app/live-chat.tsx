@@ -1,5 +1,7 @@
 "use client";
 
+import { QuickStickers, StickerPicker } from "@/components/app/chat/sticker-pack";
+import { stickerBody, type StickerDef } from "@/lib/stickers";
 import { SIGN_IN_URL } from "@/lib/auth-urls";
 import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -15,7 +17,7 @@ import {
   PushPin,
   ShieldStar,
   SignIn,
-  Smiley,
+  Sticker,
   Timer,
   Trash,
   X,
@@ -62,7 +64,6 @@ const OVERLAY_LINES = 30;
 /** How long an arrival stays on the ticker without another behind it. */
 const ARRIVAL_MS = 4000;
 
-const QUICK_REACTIONS = ["🔥", "🚀", "💎", "🙌", "💰", "📈", "📉", "🐻", "🐂", "😂"];
 
 export interface PinnedMessage {
   messageId: string;
@@ -201,7 +202,9 @@ export function LiveChat({
   /** The lane line whose actions are open. */
   const [laneFor, setLaneFor] = useState<LaneLine | null>(null);
   const [input, setInput] = useState("");
-  const [showReactions, setShowReactions] = useState(false);
+  // The sticker pack over the composer (components/app/chat/sticker-pack.tsx).
+  const [showStickers, setShowStickers] = useState(false);
+  const closeStickers = useCallback(() => setShowStickers(false), []);
   const [showGiftPanel, setShowGiftPanel] = useState(false);
   /** Which tab the gift sheet opens on — the requests chip opens it on the menu. */
   const [giftTab, setGiftTab] = useState<GiftTab>("gifts");
@@ -874,15 +877,15 @@ export function LiveChat({
     setSending(false);
   };
 
-  const sendReaction = async (emoji: string) => {
-    if (!user || sending) return;
-    setSending(true);
-    setShowReactions(false);
-    await submitMessage(
-      { username: user.username, avatar: user.avatar, content: emoji, type: "reaction", emoji, platform: "xstream" },
-      { content: emoji, type: "reaction", emoji, platform: "xstream" }
-    );
-    setSending(false);
+  // A sticker: the same chat reaction the API has always taken (lib/stickers.ts), the art drawn by clients that know
+  // it, its emoji by any that don't. Not held behind \`sending\`, so a quick "GG GG GG" goes as fast as it's tapped.
+  const sendSticker = async (sticker: StickerDef) => {
+    if (!user) return;
+    if (slowFor && cooldownLeft > 0) return;
+    setShowStickers(false);
+    const body = stickerBody(sticker);
+    const ok = await submitMessage({ username: user.username, avatar: user.avatar, ...body }, body);
+    if (ok && slowFor) setCooldownLeft(SLOW_MODE_SECONDS);
   };
 
   /** The spendable balance, so the gift keyboard can say what's affordable. */
@@ -1038,7 +1041,7 @@ export function LiveChat({
     setGiftPick(null);
     setGiftTab(tab);
     setShowGiftPanel(true);
-    setShowReactions(false);
+    setShowStickers(false);
     setGiftError(null);
     if (requestsForMe) void requests.loadMine();
   };
@@ -1477,6 +1480,7 @@ export function LiveChat({
               ) : (
                 <MessageLine
                   msg={line.msg}
+                  stickers={line.stickers}
                   skin={skin}
                   badges={badgesFor(line.msg)}
                   highlight={line.msg.username !== user?.username && mentions(line.msg.content, user?.username)}
@@ -1523,21 +1527,6 @@ export function LiveChat({
           <span className="truncate">{hostUsername ? `${hostUsername} is taking requests` : "Requests are open"}</span>
           <span className={cn("shrink-0", overlay ? "text-white/60" : "text-muted-foreground")}>· {requests.menu.items.length} on the menu</span>
         </button>
-      )}
-
-      {showReactions && (
-        <div className={cn("flex flex-wrap gap-1", overlay ? "pointer-events-auto mb-2 w-fit rounded-[16px] bg-black/60 p-1.5" : "px-3 pb-2")}>
-          {QUICK_REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => sendReaction(emoji)}
-              className="press flex size-9 items-center justify-center rounded-full text-lg transition-colors hover:bg-white/10"
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
       )}
 
       {/* Gift keyboard — wallet-funded, USD. Rises over the composer like
@@ -1624,16 +1613,24 @@ export function LiveChat({
             Sign in to chat
           </a>
         ) : isLive ? (
+          <div className="relative">
+          {/* Figma's sticker pack, over the quick row (or, over the video, over the composer). */}
+          <StickerPicker open={showStickers} onClose={closeStickers} onSend={(st) => void sendSticker(st)} />
+          {/* The quick row: on the chat panel and the phone sheet; over the video only the button, to keep the picture clear. */}
+          {!overlay && (
+            <div className="mb-1">
+              <QuickStickers
+                onSend={(st) => void sendSticker(st)}
+                onMore={() => {
+                  setShowStickers((v) => !v);
+                  setShowGiftPanel(false);
+                }}
+                moreOpen={showStickers}
+                disabled={slowFor && cooldownLeft > 0}
+              />
+            </div>
+          )}
           <div className={cn("flex items-center gap-1", overlay ? "h-11 rounded-full bg-black/50 px-1" : "")}>
-            {iconButton(
-              "Send a reaction",
-              showReactions,
-              () => {
-                setShowReactions(!showReactions);
-                setShowGiftPanel(false);
-              },
-              <Smiley size={20} />
-            )}
             {!isHost &&
               !crew &&
               iconButton(
@@ -1665,6 +1662,26 @@ export function LiveChat({
                   overlay ? "px-1.5 text-white placeholder:text-white/50" : "text-foreground placeholder:text-muted-foreground"
                 )}
               />
+              <Tip label="Stickers">
+                <button
+                  type="button"
+                  data-sticker-toggle
+                  onClick={() => {
+                    setShowStickers((v) => !v);
+                    setShowGiftPanel(false);
+                  }}
+                  aria-label="Stickers"
+                  aria-expanded={showStickers}
+                  className={cn(
+                    "press mr-1 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors",
+                    overlay
+                      ? showStickers ? "text-white" : "text-white/70 hover:text-white"
+                      : showStickers ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Sticker size={18} />
+                </button>
+              </Tip>
               <Tip label="Send" hint="Enter" disabled={!canSend}>
               <button
                 type="button"
@@ -1686,6 +1703,7 @@ export function LiveChat({
               </button>
               </Tip>
             </div>
+          </div>
           </div>
         ) : overlay ? null : (
           <p className="py-2 text-center text-[12px] text-muted-foreground/60">Chat is offline — the stream has ended</p>

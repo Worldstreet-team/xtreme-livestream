@@ -1,5 +1,6 @@
 "use client";
 
+import { StickerRun } from "@/components/app/chat/sticker-art";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
@@ -311,7 +312,11 @@ function LaneRow({
       <>
         {badges}
         {name}
-        <span className={cn("break-words", msg.type === "reaction" && "text-[17px] leading-none")}>{msg.content}</span>
+        {line.kind === "chat" && line.stickers ? (
+          <StickerRun ids={line.stickers} size={22} />
+        ) : (
+          <span className={cn("break-words", msg.type === "reaction" && "text-[17px] leading-none")}>{msg.content}</span>
+        )}
       </>
     );
   }

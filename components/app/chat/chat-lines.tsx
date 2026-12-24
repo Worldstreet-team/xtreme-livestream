@@ -1,5 +1,6 @@
 "use client";
 
+import { StickerRun } from "@/components/app/chat/sticker-art";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Clock, Crown, HandWaving, Heart, ShieldStar, UsersThree } from "@/components/icons";
@@ -137,10 +138,13 @@ export function MessageLine({
   tools,
   onTap,
   onStream = false,
+  stickers,
 }: {
   msg: ChatMsg;
   skin: ChatSkin;
   badges: ReactNode;
+  /** A run of stickers (lib/stickers.ts): drawn as art in place of the text. */
+  stickers?: string[];
   /** The line mentions you. */
   highlight?: boolean;
   /** The host's tools for this line, if any. */
@@ -163,7 +167,7 @@ export function MessageLine({
         <p className="min-w-0 text-[13.5px] leading-snug break-words text-white">
           {badges}
           <span className="mr-1.5 font-semibold text-white/70">{msg.username}</span>
-          <span className={cn(reaction && "text-[18px] leading-none")}>{msg.content}</span>
+          {stickers ? <StickerRun ids={stickers} size={22} /> : <span className={cn(reaction && "text-[18px] leading-none")}>{msg.content}</span>}
           {onStream && <OnStream skin={skin} />}
           {waiting}
         </p>
@@ -187,7 +191,7 @@ export function MessageLine({
         <span className="mr-1.5 font-semibold" style={{ color: nameColor(msg.username) }}>
           {msg.username}
         </span>
-        <span className={cn(reaction && "text-[18px] leading-none")}>{msg.content}</span>
+        {stickers ? <StickerRun ids={stickers} size={24} /> : <span className={cn(reaction && "text-[18px] leading-none")}>{msg.content}</span>}
         {onStream && <OnStream skin={skin} />}
         {waiting}
       </p>
