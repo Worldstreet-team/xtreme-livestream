@@ -1,5 +1,6 @@
 "use client";
 
+import { CreatorNav } from "@/components/app/creator/creator-nav";
 import { HUB_ORIGIN, SIGN_IN_URL } from "@/lib/auth-urls";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -87,7 +88,14 @@ const PHONE_CHROMELESS = [
   // back, and a tab bar under the composer would sit under the keyboard.
   "/messages/",
 ];
-const NO_RAIL = ["/stream/", "/feed", "/studio", "/produce/", "/camera/", "/dashboard", "/settings", "/wallet", "/messages"];
+/**
+ * The creator area (Figma 09/10): the Studio, the Control Room (/studio?view=control) and the creator tools have
+ * their own bar (components/app/creator/creator-nav.tsx) in place of the app's rail and top bar. The tree keeps its
+ * shape either way, so the studio, mounted beside every page, never restarts on the way in or out.
+ */
+const CREATOR = ["/studio", "/creator"];
+const isCreator = (pathname: string) => CREATOR.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+const NO_RAIL = ["/creator", "/stream/", "/feed", "/studio", "/produce/", "/camera/", "/dashboard", "/settings", "/wallet", "/messages"];
 
 /** True from the `lg` breakpoint up; false for the server paint. */
 function useMinWidth(px: number) {
@@ -142,6 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (CHROMELESS.includes(pathname) || viewerFrame) {
     return <div className="min-h-screen bg-background">{children}</div>;
   }
+  const creator = isCreator(pathname);
   const phoneChromeless = PHONE_CHROMELESS.some((p) => pathname.startsWith(p));
   // Tablets get the icon rail whether or not you asked for it — and so does
   // the studio below 1280px, where every pixel belongs to the stage.
@@ -149,18 +158,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <Sidebar collapsed={narrow} />
+      {creator ? null : <Sidebar collapsed={narrow} />}
       <main
         data-app-main
         className={cn(
           "flex min-h-screen flex-col transition-[margin] duration-300 md:ml-[var(--rail-w)] md:pb-0",
           phoneChromeless ? "pb-0" : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
         )}
-        style={{ "--rail-w": narrow ? RAIL_COLLAPSED : RAIL_OPEN } as React.CSSProperties}
+        style={{ "--rail-w": creator ? "0px" : narrow ? RAIL_COLLAPSED : RAIL_OPEN } as React.CSSProperties}
       >
         {/* The wrapper carries the stickiness: a sticky child can't outlive a
             parent exactly its own height, so the bar scrolled away. */}
-        <div data-app-chrome className={cn("sticky top-0 z-30", phoneChromeless && "hidden md:block")}>
+        {/* The creator bar stays up while live (it carries the way to the Control Room), so it isn't app chrome. */}
+        <div data-app-chrome={creator ? undefined : ""} className={cn("sticky top-0 z-30", phoneChromeless && "hidden md:block")}>
+          {creator ? <CreatorNav /> : <>
           {/* The rail's collapse control rides at the start of the bar; absent where the width is forced (tablets). */}
           <TopBar onMenu={() => setMobileOpen(true)} rail={wide ? { collapsed, onToggle: toggle } : undefined} />
           {/* Desktop: the rails and the bar are one navigation-coloured frame with no
@@ -171,6 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!NO_RAIL.some((p) => pathname.startsWith(p)) && <FrameCorner side="right" />}
           {/* Phones, on Home, Browse and Messages: who's live, under the bar. */}
           <LiveRingsBar />
+          </>}
         </div>
         <div className="flex min-h-0 flex-1 items-start">
           {/* The page panel: rows that reach its edges are cut here, by the rails. */}
@@ -186,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!NO_RAIL.some((p) => pathname.startsWith(p)) && <RightRail />}
         </div>
       </main>
-      {!phoneChromeless && (
+      {!phoneChromeless && !creator && (
         <>
           <MobileTabBar />
           <PhoneDrawer open={mobileOpen} onOpenChange={setMobileOpen} />

@@ -240,7 +240,8 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   const [camIssue, setCamIssue] = useState<CamIssue | null>(null);
   /** The browser has been told no to the microphone. */
   const [micBlocked, setMicBlocked] = useState(false);
-  const [tags, setTags] = useState("");
+  // Seeded from the saved setup (Creator tools → Settings keeps a draft's tags with its title and category).
+  const [tags, setTags] = useState(() => (readLastDetails()?.tags ?? []).join(", "));
   /** The chip composer's in-progress tag; Enter or a comma commits it. */
   const [tagInput, setTagInput] = useState("");
   // Deep-linkable source: socials' Go Live sheet opens /studio?source=screen
@@ -1824,7 +1825,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         if (recordingEnabled && !practice && recordOn !== (user?.settings.autoRecord ?? false)) void refreshUser();
         if (res.data.ingress) setIngressInfo(res.data.ingress);
         // Next time starts from here, in this browser.
-        saveLastDetails({ title, category });
+        saveLastDetails({ title, category, tags: tagList });
       }
 
       // Step 2: Stop preview track

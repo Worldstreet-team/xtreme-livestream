@@ -558,6 +558,19 @@ html.dark[data-platform="xtream"] {
   animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* A test alert landing (the creator area's private alert): it drops in, settles, and holds. */
+@keyframes alert-pop {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.92); }
+  60% { opacity: 1; transform: translateY(1px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-alert-pop {
+  animation: alert-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-alert-pop { animation: none; }
+}
+
 /* ---- motion for the rail CTA and the welcome header ---------------- */
 
 /* A highlight sweeps across the primary action every few seconds — the

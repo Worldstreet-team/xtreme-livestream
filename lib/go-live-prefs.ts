@@ -16,6 +16,8 @@ const RECENT_MAX = 3;
 export interface LastDetails {
   title: string;
   category: string;
+  /** The draft's tags (Creator tools → Settings); left as they were when a save doesn't name them. */
+  tags?: string[];
 }
 
 export function readLastDetails(): LastDetails | null {
@@ -26,7 +28,8 @@ export function readLastDetails(): LastDetails | null {
     const v = JSON.parse(raw) as Partial<LastDetails>;
     const title = typeof v.title === "string" ? v.title.slice(0, 100) : "";
     const category = typeof v.category === "string" ? v.category.trim().slice(0, 48) : "";
-    return { title, category };
+    const tags = Array.isArray(v.tags) ? v.tags.filter((t): t is string => typeof t === "string").slice(0, 10) : [];
+    return { title, category, tags };
   } catch {
     return null;
   }
@@ -34,7 +37,8 @@ export function readLastDetails(): LastDetails | null {
 
 export function saveLastDetails(details: LastDetails) {
   try {
-    window.localStorage.setItem(LAST_KEY, JSON.stringify({ title: details.title.trim(), category: details.category }));
+    const tags = details.tags ?? readLastDetails()?.tags ?? [];
+    window.localStorage.setItem(LAST_KEY, JSON.stringify({ title: details.title.trim(), category: details.category, tags }));
   } catch {
     // Not remembered this time.
   }
