@@ -9,6 +9,7 @@ import {
   ChatText,
   Check,
   ClockCounterClockwise,
+  Lock,
   Eye,
   Flag,
   Gift,
@@ -133,13 +134,13 @@ export function SessionBar({
 
 /* ── Stage header and capture controls ────────────────────────────────── */
 
-export function StageHeader({ sceneName, onPreview }: { sceneName: string; onPreview: () => void }) {
+export function StageHeader({ sceneName, onPreview, privateMode = false }: { sceneName: string; onPreview: () => void; /** Before going live (Figma 02): only you see it. */ privateMode?: boolean }) {
   return (
     <div className="flex h-12 shrink-0 items-center justify-between">
       <div className="relative flex h-full items-center gap-3">
         <span className="flex items-center gap-2 text-sm font-medium text-chili-hi">
-          <SignalStream size={20} />
-          On air
+          {privateMode ? <Lock size={20} /> : <SignalStream size={20} />}
+          {privateMode ? "Private preview" : "On air"}
         </span>
         <span aria-hidden className="h-5 w-px bg-line" />
         <span className="text-base font-semibold text-foreground">{sceneName}</span>
@@ -194,6 +195,7 @@ export function CaptureControls({
   onDevices,
   tools,
   status,
+  footer,
 }: {
   /** An encoder feed: the computer's camera and mic aren't on air, so only the tools show. */
   encoder: boolean;
@@ -210,6 +212,8 @@ export function CaptureControls({
   /** The Studio's other live tools (audio desk, run of show, prompter, flip, share link), as small keys. */
   tools: ReactNode;
   status: string;
+  /** Under the controls, right of the status line (the setup's source switch). */
+  footer?: ReactNode;
 }) {
   return (
     <div className="shrink-0 rounded-b-[10px] bg-surface px-2 pt-2 pb-2.5">
@@ -239,7 +243,14 @@ export function CaptureControls({
           </Button>
         )}
       </div>
-      <p className="mt-2 truncate px-2 text-xs font-medium text-muted-foreground">{status}</p>
+      {footer ? (
+        <div className="mt-2 flex items-center gap-3 border-t border-line-subtle px-2 pt-2.5">
+          <p className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{status}</p>
+          {footer}
+        </div>
+      ) : (
+        <p className="mt-2 truncate px-2 text-xs font-medium text-muted-foreground">{status}</p>
+      )}
     </div>
   );
 }

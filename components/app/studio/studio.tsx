@@ -12,6 +12,7 @@ import {
   Copy,
   CurrencyDollar,
   Broadcast,
+  SignalStream,
   Lightning,
   Eye,
   EyeSlash,
@@ -72,6 +73,7 @@ import {
 } from "@/components/app/studio/control-room";
 import { readTestAlert } from "@/lib/test-alert";
 import { NoSessionNotice } from "@/components/app/studio/no-session";
+import { PreflightDialog, SetupBar, SetupColumn, SourceSwitch, StreamInfoDialog } from "@/components/app/studio/studio-setup";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -728,7 +730,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   const videoElRef = useRef<HTMLVideoElement>(null);
   const startTimeRef = useRef<Date | null>(null);
   /** The mic's own track, for the Control Room's level meter. */
-  const micTrackOf = useCallback(() => audioTrackRef.current?.mediaStreamTrack ?? null, []);
+  const micTrackOf = useCallback(() => audioTrackRef.current?.mediaStreamTrack ?? micProbeRef.current, []);
 
   /* ---- The Control Room (desktop, on air): its workspace, its private tools and its log ---- */
   const [workspace, setWorkspace] = useState<Workspace>(DEFAULT_WORKSPACE);
@@ -741,6 +743,15 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   const [chatHeld, setChatHeld] = useState(false);
   const [testAlertKey, setTestAlertKey] = useState(0);
   const [testAlertText, setTestAlertText] = useState("");
+  /* ---- The Studio setup on a computer (Figma 02, 03, 13) ---- */
+  const [streamInfoOpen, setStreamInfoOpen] = useState(false);
+  /** Before you go live: open with a still of the preview, or null. */
+  const [preflight, setPreflight] = useState<{ snapshot: string | null } | null>(null);
+  /** Gift alerts over the host's own preview (On-screen overlays → Alerts). */
+  const [alertsOnStage, setAlertsOnStage] = useState(true);
+  const [draftSaved, setDraftSaved] = useState(false);
+  /** A quiet look at the mic before going live, for the level meter: only once the mic is already allowed. */
+  const micProbeRef = useRef<MediaStreamTrack | null>(null);
   /** What happened on air, newest first: the start, gifts, markers, scene changes. The host's only; never sent. */
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const logActivity = (kind: ActivityKind, label: string) =>
@@ -756,6 +767,24 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
       mq.removeEventListener("change", apply);
     };
   }, []);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        setAlertsOnStage(localStorage.getItem("xtream:studio:alerts-on-stage") !== "0");
+      } catch {
+        // On by default.
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+  const setAlertsPref = (on: boolean) => {
+    setAlertsOnStage(on);
+    try {
+      localStorage.setItem("xtream:studio:alerts-on-stage", on ? "1" : "0");
+    } catch {
+      // For this visit.
+    }
+  };
   const elapsedInterval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Preview camera locally before going live
@@ -4522,10 +4551,51 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   /** Only a mouse gets the three-second hide; touch screens keep their controls. */
   const dockHidden = mode === "side" && !controlsVisible;
 
-  /* ---- The Control Room: on air on a computer (Figma 09, 05) ---- */
+  /* ---- The Control Room: on air on a computer (Figma 09, 05); the setup before it (Figma 02) ---- */
   const control = isLive && mode === "side";
+  const setup = !isLive && mode === "side";
+  const gridded = control || setup;
+  // The draft saves as you type, so Creator tools → Settings and the next visit open on it ("Saved", Figma 02).
+  const draftLoaded = useRef(false);
+  useEffect(() => {
+    if (isLive) return;
+    if (!draftLoaded.current) {
+      draftLoaded.current = true;
+      return;
+    }
+    const t = setTimeout(() => {
+      saveLastDetails({ title, category, tags: tags.split(",").map((x) => x.trim().slice(0, 30)).filter(Boolean).slice(0, 10) });
+      setDraftSaved(true);
+    }, 600);
+    const off = setTimeout(() => setDraftSaved(false), 2400);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(off);
+    };
+  }, [title, category, tags, isLive]);
+  // The meter before going live: listens only when the mic is already allowed, and lets go on air (the room's track takes over).
+  useEffect(() => {
+    if (!setup || !micEnabled || source === "obs") return;
+    let off = false;
+    void (async () => {
+      try {
+        const st = await navigator.permissions?.query({ name: "microphone" as PermissionName });
+        if (off || st?.state !== "granted") return;
+        const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (off) return ms.getTracks().forEach((t) => t.stop());
+        micProbeRef.current = ms.getAudioTracks()[0] ?? null;
+      } catch {
+        // No meter before going live.
+      }
+    })();
+    return () => {
+      off = true;
+      micProbeRef.current?.stop();
+      micProbeRef.current = null;
+    };
+  }, [setup, micEnabled, source]);
   const place = placeWorkspace(workspaceDraft ?? workspace, { health: roomy });
-  const micLevel = useMicLevel(micTrackOf, (control && micEnabled && source !== "obs") || devicesOpen);
+  const micLevel = useMicLevel(micTrackOf, (gridded && micEnabled && source !== "obs") || devicesOpen);
   const sceneName = scene.card === "brb" ? "Be right back" : scene.card === "starting-soon" ? "Starting soon" : scene.card === "ending" ? "Ending" : "Main";
   const sharingScreen = source === "screen" || screenShareActive;
   const captureStatus =
@@ -4558,8 +4628,42 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   };
   const pickDevice = async (kind: "videoinput" | "audioinput", deviceId: string) => {
     if (liveRoom) await liveRoom.switchActiveDevice(kind, deviceId);
-    else if (kind === "videoinput") await videoTrackRef.current?.restartTrack({ deviceId });
-    else await audioTrackRef.current?.restartTrack({ deviceId });
+    else if (kind === "videoinput") await (previewTrack ?? videoTrackRef.current)?.restartTrack({ deviceId });
+    else {
+      // Before going live only the meter listens: point it at the chosen mic.
+      micProbeRef.current?.stop();
+      const ms = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: deviceId } } });
+      micProbeRef.current = ms.getAudioTracks()[0] ?? null;
+    }
+  };
+  const sourceWords = source === "camera" ? "Camera" : source === "screen" ? "Screen" : "Encoder";
+  /** Review stream: a still of the preview, then the check (Figma 03). During the 3·2·1 it calls it off. */
+  const openPreflight = () => {
+    if (countdown.running) {
+      countdown.cancel();
+      return;
+    }
+    let snapshot: string | null = null;
+    const v = videoElRef.current;
+    if (v && v.videoWidth) {
+      try {
+        const c = document.createElement("canvas");
+        c.width = 960;
+        c.height = Math.round((960 * v.videoHeight) / v.videoWidth);
+        const g = c.getContext("2d");
+        if (g) {
+          if (source === "camera" && facing === "user") {
+            g.translate(c.width, 0);
+            g.scale(-1, 1);
+          }
+          g.drawImage(v, 0, 0, c.width, c.height);
+          snapshot = c.toDataURL("image/jpeg", 0.82);
+        }
+      } catch {
+        // No still; the dialog says where it would be.
+      }
+    }
+    setPreflight({ snapshot });
   };
 
   return (
@@ -4572,11 +4676,51 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
       className={cn(
         "relative w-full overflow-hidden",
         // Under the creator bar on a computer, which stays up while you're live (Figma 09).
-        mode === "phone" ? "h-[100dvh] bg-black text-white" : control ? "grid h-[calc(100dvh-4rem-1px)] bg-canvas-subtle text-foreground" : "h-[calc(100dvh-4rem-1px)] bg-background text-white",
+        mode === "phone" ? "h-[100dvh] bg-black text-white" : gridded ? "grid h-[calc(100dvh-4rem-1px)] bg-canvas-subtle text-foreground" : "h-[calc(100dvh-4rem-1px)] bg-background text-white",
         minimized && "hidden"
       )}
-      style={control ? { gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gridTemplateRows: CONTROL_ROWS(place.hasBottom) } : undefined}
+      style={
+        control
+          ? { gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gridTemplateRows: CONTROL_ROWS(place.hasBottom) }
+          : setup
+            ? { gridTemplateColumns: "240px minmax(0, 1fr) 300px", gridTemplateRows: "auto 3rem minmax(0, 1fr) auto" }
+            : undefined
+      }
     >
+      {setup && (
+        <>
+          <div style={{ gridColumn: "1 / -1", gridRow: "1" }}>
+            <SetupBar
+              title={title}
+              category={category}
+              practice={practice}
+              saved={draftSaved}
+              onChangeSource={() => openSection("setup-source")}
+              onStreamInfo={() => setStreamInfoOpen(true)}
+              review={{ counting: countdown.running, count: countdown.count ?? 0, connecting: isConnecting, disabled: false, onClick: openPreflight }}
+            />
+          </div>
+          <div style={{ gridColumn: "1", gridRow: "2 / span 3" }} className="min-h-0 border-r border-line-subtle">
+            <SetupColumn
+              openOnCard={openOnCard}
+              onOpenOnCard={setOpenOnCard}
+              chat={{ on: chatOnScreen.on, set: chatOnScreen.setOn }}
+              alerts={{ on: alertsOnStage, set: setAlertsPref }}
+              layers={[
+                source === "camera"
+                  ? { id: "camera", label: "Camera", icon: <VideoCamera size={20} weight="fill" />, visible: camEnabled, onToggle: () => void toggleCam() }
+                  : source === "screen"
+                    ? { id: "screen", label: "Screen", icon: <Monitor size={20} />, visible: true }
+                    : { id: "encoder", label: "Encoder feed", icon: <SignalStream size={20} />, visible: true },
+                ...(source !== "obs" ? [{ id: "mic", label: "Microphone", icon: <Microphone size={20} weight="fill" />, visible: micEnabled, onToggle: () => void toggleMic() }] : []),
+              ]}
+            />
+          </div>
+          <div style={{ gridColumn: "2", gridRow: "2" }} className="min-w-0 px-4 pt-1">
+            <StageHeader privateMode sceneName={openOnCard ? "Starting soon" : "Main"} onPreview={() => setProgramPreview(true)} />
+          </div>
+        </>
+      )}
       {control && (
         <>
           <div style={{ gridColumn: "1 / -1", gridRow: "1" }}>
@@ -4617,20 +4761,20 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
       )}
       {/* ---- The stage ---- */}
       <div
-        style={control && !programPreview ? place.style.stage : undefined}
+        style={programPreview && gridded ? undefined : control ? place.style.stage : setup ? { gridColumn: "2", gridRow: "3" } : undefined}
         className={cn(
           "overflow-hidden bg-black [container-type:size]",
-          !control && "absolute",
+          !gridded && "absolute",
           // The Control Room: the stage in its grid cell, or large in Program preview (Figma 34) — the same element,
           // so the live picture never restarts.
-          control &&
+          gridded &&
             (programPreview
               ? "fixed inset-x-[max(1.5rem,calc(50vw-36rem))] top-[calc(max(1.5rem,calc(50dvh-23rem))+3.5rem)] bottom-[max(1.5rem,calc(50dvh-23rem))] z-[56] rounded-b-[16px]"
               : "relative mx-4 rounded-t-[10px]"),
-          !control && mode === "phone" && "inset-0",
+          !gridded && mode === "phone" && "inset-0",
           // Setting up, the fields get the room; on air, the picture takes it back.
           mode === "stacked" && cn("inset-x-3 top-3 rounded-[20px] transition-[height] duration-500 ease-out", isLive ? "h-[56%]" : "h-[46%]"),
-          mode === "side" && !control && "top-4 right-[calc(340px+2rem)] bottom-4 left-4 rounded-[20px] xl:right-[calc(380px+2rem)]",
+          mode === "side" && !gridded && "top-4 right-[calc(340px+2rem)] bottom-4 left-4 rounded-[20px] xl:right-[calc(380px+2rem)]",
         )}
         onMouseMove={isLive ? showControls : undefined}
         onTouchStart={isLive ? showControls : undefined}
@@ -4715,7 +4859,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
             {/* The Set's stinger between layouts, over the whole picture. */}
             <SetStinger set={activeSet} trigger={scene.layout} />
             {/* The chat on screen (host-only, never in the program): LiveChat draws its lane in here. */}
-            {chatOnScreen.shows && !(control && programPreview) && (
+            {chatOnScreen.shows && !(gridded && programPreview) && (
               <div
                 ref={chatOnScreen.targetRef}
                 style={chatOnScreen.laneStyle}
@@ -4839,7 +4983,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         {(isLive || mode === "phone") && <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent", mode === "phone" ? (isLive ? "h-64" : "h-80") : "h-36")} />}
 
         {/* Tip alerts — the on-air moment */}
-        {tipAlerts.length > 0 && (
+        {tipAlerts.length > 0 && alertsOnStage && !(gridded && programPreview) && (
           <div
             className={cn(
               "pointer-events-none absolute z-30 flex items-start gap-2",
@@ -4869,12 +5013,12 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
           </div>
         )}
 
-        {error && !(control && programPreview) && (
+        {error && !(gridded && programPreview) && (
           <div role="alert" className="absolute top-[4.5rem] right-4 left-4 z-30 flex items-start gap-2 rounded-[12px] bg-chili px-4 py-3 text-[13.5px] font-semibold text-white shadow-[0_18px_40px_-18px_rgba(0,0,0,0.8)] md:right-auto md:max-w-md"><Warning size={16} className="mt-0.5 shrink-0" />{error}</div>
         )}
 
         {/* ---- Top row ---- (Program preview shows only what viewers see) */}
-        <div className={cn("absolute top-0 right-0 left-0 z-20", control && programPreview && "hidden")}>
+        <div className={cn("absolute top-0 right-0 left-0 z-20", gridded && programPreview && "hidden")}>
         <div className="flex items-center gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] md:px-4 md:pt-4">
           {!isLive ? (
             <>
@@ -5146,16 +5290,49 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         </>
       )}
 
+      {/* ---- The setup's capture row: the devices, and the source switch (Figma 02) ---- */}
+      {setup && (
+        <div style={{ gridColumn: "2", gridRow: "4" }} className="mx-4 mb-4 min-w-0">
+          <CaptureControls
+            encoder={source === "obs"}
+            camera={false}
+            micOn={micEnabled}
+            camOn={camEnabled}
+            sharing={false}
+            level={micLevel}
+            onMic={toggleMic}
+            onCam={toggleCam}
+            onShare={() => {}}
+            onDevices={() => setDevicesOpen(true)}
+            status={source === "obs" ? "Your encoder connects once you're live" : [source === "screen" ? "Screen · the share picker opens as you go live" : camEnabled ? "Camera on" : "Camera off", micEnabled ? "Mic on" : "Mic off"].join(" · ")}
+            tools={null}
+            footer={
+              <SourceSwitch
+                value={source}
+                onChange={(next) => {
+                  // A count running for the old source goes nowhere.
+                  countdown.cancel();
+                  setSource(next);
+                }}
+              />
+            }
+          />
+        </div>
+      )}
+
       {/* ---- Tablet & desktop: the console — setup before, the room during ---- */}
       {mode !== "phone" && (
         <aside
           aria-label={isLive ? "Your room" : "Stream setup"}
           // The category chooser opens over the console, not as a popover beside it.
           data-chooser-host
-          style={control ? place.style.chat : undefined}
+          style={control ? place.style.chat : setup ? { gridColumn: "3", gridRow: "2 / span 3" } : undefined}
           className={cn(
             "z-20 flex flex-col overflow-hidden",
-            control
+            setup
+              ? // The setup's properties column (Figma 02): every setup option, beside the stage.
+                "relative min-h-0 border-l border-line-subtle bg-canvas-subtle"
+              : control
               ? // The Control Room's chat column (Figma 05): the full height, beside the stage.
                 cn("relative min-h-0 border-line-subtle bg-canvas-subtle", place.chatLeft ? "border-r" : "border-l", !place.style.chat && "hidden")
               : cn(
@@ -5166,7 +5343,18 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
                 ),
           )}
         >
-          {!isLive ? (
+          {setup ? (
+            <>
+              <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line-subtle px-5">
+                <Faders size={20} className="text-subtle" />
+                <h2 className="text-base font-semibold text-foreground">Stream setup</h2>
+              </div>
+              <div className="@container min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-6 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10">
+                {setupNotices && <div className="mb-4">{setupNotices}</div>}
+                {moreSections}
+              </div>
+            </>
+          ) : !isLive ? (
             <>
               {moreOpen ? (
                 // More, as a panel in the console: every other option, and back.
@@ -5297,7 +5485,41 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
 
       {/* The Control Room's dialogs: the devices (Figma 23) and the program, large (Figma 34). */}
       <DevicesDialog open={devicesOpen} onClose={() => setDevicesOpen(false)} camOn={camEnabled} micOn={micEnabled} onCam={() => void toggleCam()} onMic={() => void toggleMic()} onPick={pickDevice} level={micLevel} />
-      {control && programPreview && <ProgramPreviewChrome onClose={() => setProgramPreview(false)} />}
+      {gridded && programPreview && <ProgramPreviewChrome onClose={() => setProgramPreview(false)} />}
+      <StreamInfoDialog
+        open={streamInfoOpen && !isLive}
+        onClose={() => setStreamInfoOpen(false)}
+        title={title}
+        onTitle={setTitle}
+        category={category}
+        onCategory={(c) => setCategory(c as Category)}
+        tags={tags}
+        onTags={setTags}
+        practice={practice}
+        onPractice={setPractice}
+        saved={draftSaved}
+      />
+      <PreflightDialog
+        open={preflight !== null && !isLive}
+        onClose={() => setPreflight(null)}
+        snapshot={preflight?.snapshot ?? null}
+        portrait={orientation === "portrait"}
+        title={title}
+        meta={[category, practice ? "Practice run" : "Public", openOnCard ? "Starting soon" : "Main", sourceWords].join(" · ")}
+        mic={source === "obs" ? "Sound comes from your encoder" : micEnabled ? "Mic on" : "Mic off"}
+        note={
+          practice
+            ? "A practice run: private, nothing listed, and chat and gifts are simulated."
+            : booking
+              ? `This starts your scheduled stream “${booking.title}”.${booking.notifyFollowers ? " Your followers are told you're live." : ""}`
+              : "Your followers can find you the moment you go live."
+        }
+        blocker={blocker}
+        onGoLive={() => {
+          setPreflight(null);
+          pressGoLive();
+        }}
+      />
 
       {/* Ending asks first. Going live doesn't: its 3·2·1 is the moment to change your mind. */}
       {confirmDialog === "end" && (
