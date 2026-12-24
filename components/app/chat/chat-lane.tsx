@@ -16,7 +16,6 @@ import {
   type Icon,
 } from "@/components/icons";
 import { Pill } from "@/components/ui/pill";
-import { UserAvatar } from "@/components/ui/user-avatar";
 import { GiftArt } from "@/components/app/gift-art";
 import { centsToDollars, giftByEmoji } from "@/lib/gifts";
 import { DURATION, EASE, prefersReducedMotion } from "@/lib/motion";
@@ -26,6 +25,8 @@ import { giftUnit, isShout, nameColor, type ChatLine, type ChatMsg } from "./lin
 
 /** Lines the lane shows at once. One more is drawn at the top, fading out. */
 export const LANE_LINES = 6;
+/** How many lines the on-video panel holds (Figma "Chat overlay / Stage"). */
+const PANEL_LINES = 3;
 
 /** One thing in the lane, oldest first. */
 export type LaneEntry =
@@ -42,8 +43,6 @@ const COACH_ICON: Record<CoachIcon, Icon> = {
   lock: Lock,
 };
 
-/** Newest first: how much of each line is left as it climbs. The last one is on its way out. */
-const FADE = [1, 1, 0.94, 0.8, 0.62, 0.42, 0];
 
 const HINT_KEY = "xtream:studio:lane-hint-seen";
 /** The hint counts as seen once it's been up this long. */
@@ -102,7 +101,8 @@ export function ChatLane({
   hidden?: boolean;
   className?: string;
 }) {
-  const shown = entries.slice(-(LANE_LINES + 1));
+  // Figma "Chat overlay / Stage": the three latest lines in one blurred panel.
+  const shown = entries.slice(-PANEL_LINES);
   const rowsRef = useRef(new Map<string, HTMLElement>());
   const topsRef = useRef(new Map<string, number>());
   const [hintSeen, setHintSeen] = useState(readHintSeen);
@@ -160,23 +160,22 @@ export function ChatLane({
       // Keep taps here from starting a drag on the room's sheet (a portal bubbles through React).
       onPointerDown={(e) => e.stopPropagation()}
       className={cn(
-        // The top edge dissolves, so a line leaving is a fade, not a cut.
-        "pointer-events-none flex max-h-full flex-col justify-end gap-1 overflow-hidden transition-opacity duration-200 [mask-image:linear-gradient(to_bottom,transparent,black_2.5rem)]",
+        "pointer-events-none flex max-h-full flex-col justify-end gap-1 overflow-hidden transition-opacity duration-200",
         hidden && "opacity-0",
         className,
       )}
     >
-
-      {shown.map((e, i) => {
-        const fade = FADE[shown.length - 1 - i] ?? 0;
-        const style = { opacity: fade };
+      {shown.length > 0 && (
+      <div className="flex w-[274px] max-w-full shrink-0 flex-col justify-center gap-1 overflow-hidden rounded-[16px] bg-gradient-to-r from-black/70 via-black/60 via-[77%] to-black/25 px-3.5 py-2.5 backdrop-blur-[25px]">
+      {shown.map((e) => {
+        const style = {};
         if (e.kind === "join") {
           return (
             <p
               key={e.id}
               ref={hold(e.id)}
               style={style}
-              className="flex w-fit max-w-full shrink-0 items-center gap-1.5 rounded-[10px] bg-black/50 px-2 py-1 text-[12.5px] text-white/80 transition-opacity duration-300"
+              className="flex min-h-[26px] max-w-full shrink-0 items-center gap-1.5 text-[14px] leading-5 font-medium text-white/80"
             >
               <HandWaving size={13} weight="fill" className="shrink-0 text-ember-hi" />
               <span className="min-w-0 truncate">
@@ -199,6 +198,8 @@ export function ChatLane({
           <LaneRow key={e.id} entry={e} rowRef={hold(e.id)} style={style} badges={e.line.kind === "stage" ? null : badgesFor(e.line.msg)} onAct={act} />
         );
       })}
+      </div>
+      )}
 
       {hintUp && (
         <button
@@ -296,7 +297,7 @@ function LaneRow({
     const shout = isShout(msg);
     const what = shout ? null : def?.id === "request" ? msg.content : def ? def.verb : msg.content || "tipped";
     const amount = unit === "usd" ? centsToDollars(line.total) : unit === "pts" ? `+${line.total.toLocaleString()} pts` : `${msg.tipAmount} ${msg.tipCurrency}`;
-    lead = <GiftArt emoji={msg.emoji ?? (shout ? "📣" : "🎁")} size={24} className="-my-0.5 shrink-0" />;
+    lead = <GiftArt emoji={msg.emoji ?? (shout ? "📣" : "🎁")} size={22} className="shrink-0" />;
     body = (
       <>
         {badges}
@@ -307,13 +308,13 @@ function LaneRow({
       </>
     );
   } else {
-    lead = <UserAvatar src={msg.avatar} name={msg.username} size={20} className="mt-px size-5 shrink-0" />;
+    lead = null;
     body = (
       <>
         {badges}
         {name}
         {line.kind === "chat" && line.stickers ? (
-          <StickerRun ids={line.stickers} size={22} />
+          <StickerRun ids={line.stickers} size={26} />
         ) : (
           <span className={cn("break-words", msg.type === "reaction" && "text-[17px] leading-none")}>{msg.content}</span>
         )}
@@ -327,12 +328,12 @@ function LaneRow({
       style={style}
       onClick={onAct}
       className={cn(
-        "flex w-fit max-w-full shrink-0 items-start gap-1.5 rounded-[10px] bg-black/50 px-2 py-[5px] transition-opacity duration-300",
+        "flex min-h-[26px] max-w-full shrink-0 items-center gap-1.5",
         onAct && "pointer-events-auto cursor-pointer",
       )}
     >
       {lead}
-      <p className="min-w-0 text-[13px] leading-snug text-white">{body}</p>
+      <p className="min-w-0 truncate text-[14px] leading-5 font-medium text-white">{body}</p>
     </div>
   );
 }
