@@ -424,7 +424,7 @@ export function SceneRenderer({
             )}
             {over}
             {mainLabel && shown.length > 0 && !place.cell && (
-              <div className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] rounded-full bg-black/55 px-2.5 py-1">
+              <div className="absolute bottom-2 left-2 transition-[bottom] duration-300 group-data-[controls=on]/player:bottom-[4.25rem] max-w-[calc(100%-1rem)] rounded-full bg-black/55 px-2.5 py-1">
                 <span className="block truncate text-xs font-semibold text-white">{mainLabel}</span>
               </div>
             )}

@@ -18,6 +18,8 @@ import {
   UsersThree,
   X,
   PictureInPicture,
+  Play,
+  Pause,
   Sidebar,
   CellSignalLow,
   ChatCircleDots,
@@ -80,7 +82,7 @@ import { useAuth } from "@/lib/auth-context";
 import { apiFetch, apiUrl, ApiError } from "@/lib/api-client";
 import type { Room, DisconnectReason as DisconnectReasonType } from "livekit-client";
 import { VideoQuality } from "livekit-client";
-import { setDataMode, useDataMode, type PictureMode } from "@/lib/data-mode";
+import { PICTURE_MODES, setDataMode, useDataMode, type PictureMode } from "@/lib/data-mode";
 import { PictureIcon, PictureMenu, RadioCard } from "@/components/app/picture-menu";
 import {
   GiftOverlay,
@@ -128,13 +130,9 @@ const EYEBROW = "caps font-mono text-[10.5px] text-muted-foreground";
 const SECTION_TITLE =
   "mb-3.5 flex min-w-0 items-center gap-2.5 font-wide text-[17px] font-bold tracking-[-0.02em] text-foreground md:text-[19px]";
 
-/** A round control on the picture: the black object, white while it's on. */
-function playerButton(on = false) {
-  return cn(
-    "press flex size-10 items-center justify-center rounded-full transition-colors",
-    on ? "obj-on" : "obj text-white/85 hover:text-white"
-  );
-}
+/** A control in Figma's player bar: a bare 40px round button, 20px glyph. */
+const BAR_BUTTON =
+  "press flex size-10 shrink-0 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-white";
 
 /** "2:09:14" → "2h 09m"; "41:07" → "41m" — how long a stream ran. */
 function runTime(duration: string) {
@@ -632,6 +630,8 @@ export default function StreamPage({
   const dataMode = useDataMode();
   const [radio, setRadio] = useState(false);
   const [showPicture, setShowPicture] = useState(false);
+  /** The viewer paused the picture (and its sound); playing again lands at the live edge. */
+  const [paused, setPaused] = useState(false);
   const pictureMode: PictureMode = radio ? "radio" : dataMode;
   const pictureModeRef = useRef<PictureMode>(pictureMode);
   useEffect(() => {
@@ -1586,6 +1586,21 @@ export default function StreamPage({
     [applyAudioState, viewerView]
   );
 
+  /** Pause holds the picture and silences the room; playing again picks up the live feed, not where it stopped. */
+  const togglePause = useCallback(() => {
+    const el = videoElRef.current;
+    setPaused((was) => {
+      if (!was) {
+        el?.pause();
+        applyAudioState(true, volumeRef.current);
+      } else {
+        el?.play().catch(() => {});
+        applyAudioState(muted, volumeRef.current);
+      }
+      return !was;
+    });
+  }, [applyAudioState, muted]);
+
   const toggleFullscreen = useCallback(() => {
     if (!videoContainerRef.current) return;
     if (!document.fullscreenElement) {
@@ -1680,10 +1695,11 @@ export default function StreamPage({
       if (e.key === "t" || e.key === "T") toggleTheater();
       if ((e.key === "c" || e.key === "C") && document.fullscreenElement) setFsChat((v) => !v);
       if (e.key === "p" || e.key === "P") void togglePiP();
+      if (e.key === "k" || e.key === "K") togglePause();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleMute, toggleFullscreen, toggleTheater, togglePiP]);
+  }, [toggleMute, toggleFullscreen, toggleTheater, togglePiP, togglePause]);
 
   // ---- Stage: request/publish/leave ----
 
@@ -2385,7 +2401,7 @@ export default function StreamPage({
   // card sits below it rather than under it.
   const battleUp = Boolean(battle && (isBattleActive(battle) || battle.status === "ended"));
   /** The player's badges and controls are up (they fade while live and idle). */
-  const chromeShown = controlsVisible || !stream.isLive;
+  const chromeShown = controlsVisible || !stream.isLive || paused;
   const brbCard = (
     <div className={cn("absolute inset-0 flex items-center justify-center bg-black/85", battleUp && "pt-24")}>
       <div className="max-w-sm px-8 text-center">
@@ -2588,7 +2604,7 @@ export default function StreamPage({
     node: (
       <div className="relative size-full bg-black">
         {picture}
-        <div className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] rounded-full bg-black/55 px-2.5 py-1">
+        <div className="absolute bottom-2 left-2 transition-[bottom] duration-300 group-data-[controls=on]/player:bottom-[4.25rem] max-w-[calc(100%-1rem)] rounded-full bg-black/55 px-2.5 py-1">
           <span className="block truncate text-xs font-semibold text-white">
             {name}
             <span className="font-medium text-white/60"> · muted</span>
@@ -3433,7 +3449,7 @@ export default function StreamPage({
           {/* Video player */}
           <div
             className={cn(
-              "relative w-full bg-black",
+              "group/player relative w-full bg-black",
               isFullscreen && "flex",
               theaterMode
                 ? "aspect-video lg:aspect-auto lg:h-[85vh]"
@@ -3442,6 +3458,7 @@ export default function StreamPage({
               !controlsVisible && stream.isLive && "cursor-none"
             )}
             ref={videoContainerRef}
+            data-controls={chromeShown && stream.isLive ? "on" : "off"}
             onMouseMove={showControls}
             onTouchStart={showControls}
           >
@@ -3711,51 +3728,74 @@ export default function StreamPage({
               </Badge>
             </div>
 
-            {/* Volume controls */}
+            {/* Figma "Player controls": one bar along the foot of the picture — a thin live line with its
+                live-edge dot, then Pause, sound and its level, where you are, and on the right the chat
+                overlay, the picture (quality and data), pop-out, theater and fullscreen. */}
             <div
               className={cn(
-                "obj absolute bottom-4 left-4 z-20 flex h-10 items-center gap-1.5 rounded-full pr-4 pl-1 transition-opacity duration-300",
-                !controlsVisible && stream.isLive && "pointer-events-none opacity-0"
+                "absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/75 via-black/35 to-transparent pt-10 transition-opacity duration-300",
+                !controlsVisible && stream.isLive && !showPicture && !paused && "pointer-events-none opacity-0"
               )}
             >
-              <Tip label={muted ? "Unmute" : "Mute"} hint="M">
-                <button
-                  onClick={toggleMute}
-                  aria-label={muted ? "Unmute" : "Mute"}
-                  className="press flex size-8 items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-                >
-                  {muted ? <SpeakerSlash size={18} /> : <SpeakerHigh size={18} />}
-                </button>
-              </Tip>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={muted ? 0 : volume}
-                onChange={(e) => changeVolume(Number(e.target.value))}
-                aria-label="Volume"
-                className="h-1 w-20 cursor-pointer accent-white"
-              />
-            </div>
-
-            {/* Player buttons: picture and data, PiP, theater, fullscreen */}
-            <div
-              className={cn(
-                "absolute right-4 bottom-4 flex items-center gap-2 transition-opacity duration-300",
-                !controlsVisible && stream.isLive && !showPicture && "pointer-events-none opacity-0"
+              {stream.isLive && (
+                <div className="relative mx-[22px] h-[3px] rounded-full bg-white/25" aria-hidden>
+                  <div className={cn("absolute inset-0 rounded-full", paused ? "bg-white/50" : "bg-chili")} />
+                  <span className={cn("absolute top-1/2 right-0 size-[11px] -translate-y-1/2 translate-x-1/2 rounded-full", paused ? "bg-white" : "bg-chili")} />
+                </div>
               )}
-            >
+              <div className="flex h-12 items-center gap-1 px-3 pb-1 mt-1.5">
+                {stream.isLive && !radio && (
+                  <Tip label={paused ? "Back to live" : "Pause"} hint="K">
+                    <button onClick={togglePause} aria-label={paused ? "Back to live" : "Pause"} className={BAR_BUTTON}>
+                      {paused ? <Play size={20} weight="fill" /> : <Pause size={20} weight="fill" />}
+                    </button>
+                  </Tip>
+                )}
+                <Tip label={muted ? "Unmute" : "Mute"} hint="M">
+                  <button onClick={toggleMute} aria-label={muted ? "Unmute" : "Mute"} className={BAR_BUTTON}>
+                    {muted ? <SpeakerSlash size={20} /> : <SpeakerHigh size={20} />}
+                  </button>
+                </Tip>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={muted ? 0 : volume}
+                  onChange={(e) => changeVolume(Number(e.target.value))}
+                  aria-label="Volume"
+                  className="h-1 w-[72px] cursor-pointer accent-white"
+                />
+                {stream.isLive && (
+                  <span className="ml-2.5 text-[13px] leading-[18px] font-medium whitespace-nowrap text-white">
+                    {paused ? "Paused" : "At live edge"}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1" />
+                {/* Only while the chat column is out of sight: beside it, the column is the chat. */}
+                {stream.isLive && (theaterMode || (isFullscreen && !fsChat)) && (
+                  <button
+                    onClick={() => setChatOnVideo(!chatOnVideo)}
+                    aria-pressed={chatOnVideo}
+                    className={cn(
+                      "press flex h-10 items-center gap-1.5 rounded-full px-2 text-[13px] font-medium whitespace-nowrap transition-colors",
+                      chatOnVideo ? "text-white" : "text-white/60 hover:text-white"
+                    )}
+                  >
+                    <ChatText size={18} weight={chatOnVideo ? "fill" : "regular"} />
+                    Chat overlay
+                  </button>
+                )}
               {stream.isLive && (
                 <div className="relative">
                   <Tip label="Picture quality and data saver" disabled={showPicture}>
                     <button
                       onClick={() => setShowPicture((v) => !v)}
                       aria-expanded={showPicture}
-                      className={playerButton(pictureMode !== "auto")}
+                      className={cn("press flex h-10 items-center rounded-full px-2 text-[13px] font-medium whitespace-nowrap text-white transition-colors hover:bg-white/10")}
                       aria-label="Picture and data"
                     >
-                      <PictureIcon mode={pictureMode} />
+                      {PICTURE_MODES.find((m) => m.id === pictureMode)?.label ?? "Auto"}
                     </button>
                   </Tip>
                   {showPicture && (
@@ -3768,60 +3808,29 @@ export default function StreamPage({
                   )}
                 </div>
               )}
-              <Tip label="Pop out the player" hint="P">
-                <button
-                  onClick={() => void togglePiP()}
-                  className={playerButton()}
-                  aria-label="Picture in picture"
-                >
-                  <PictureInPicture size={18} />
-                </button>
-              </Tip>
-              {/* Only while the chat column is out of sight: beside it, the column is the chat. */}
-              {stream.isLive && (theaterMode || (isFullscreen && !fsChat)) && (
-                <Tip label={chatOnVideo ? "Take chat off the video" : "Show chat on the video"}>
-                  <button
-                    onClick={() => setChatOnVideo(!chatOnVideo)}
-                    aria-pressed={chatOnVideo}
-                    className={playerButton(chatOnVideo)}
-                    aria-label="Chat on the video"
-                  >
-                    <ChatText size={18} weight={chatOnVideo ? "fill" : "regular"} />
+                <Tip label="Pop out the player" hint="P">
+                  <button onClick={() => void togglePiP()} className={BAR_BUTTON} aria-label="Picture in picture">
+                    <PictureInPicture size={20} />
                   </button>
                 </Tip>
-              )}
-              <Tip label={theaterMode ? "Exit theater mode" : "Theater mode"} hint="T">
-                <button
-                  onClick={toggleTheater}
-                  aria-pressed={theaterMode}
-                  className={cn(playerButton(theaterMode), "hidden lg:flex")}
-                  aria-label="Theater mode"
-                >
-                  <Sidebar size={18} />
-                </button>
-              </Tip>
-              <Tip label={isFullscreen ? "Exit fullscreen" : "Go fullscreen"} hint="F">
-                <button
-                  onClick={toggleFullscreen}
-                  aria-pressed={isFullscreen}
-                  className={playerButton(isFullscreen)}
-                  aria-label="Fullscreen"
-                >
-                  <CornersOut size={18} />
-                </button>
-              </Tip>
-              {isFullscreen && (
-                <Tip label={fsChat ? "Hide chat" : "Show chat"} hint="C">
-                  <button
-                    onClick={() => setFsChat((v) => !v)}
-                    aria-pressed={fsChat}
-                    className={playerButton(fsChat)}
-                    aria-label="Chat"
-                  >
-                    <ChatCircleDots size={18} weight={fsChat ? "fill" : "regular"} />
+                <Tip label={theaterMode ? "Exit theater mode" : "Theater mode"} hint="T">
+                  <button onClick={toggleTheater} aria-pressed={theaterMode} className={cn(BAR_BUTTON, "hidden lg:flex", theaterMode && "text-white")} aria-label="Theater mode">
+                    <Sidebar size={20} weight={theaterMode ? "fill" : "regular"} />
                   </button>
                 </Tip>
-              )}
+                {isFullscreen && (
+                  <Tip label={fsChat ? "Hide chat" : "Show chat"} hint="C">
+                    <button onClick={() => setFsChat((v) => !v)} aria-pressed={fsChat} className={BAR_BUTTON} aria-label="Chat">
+                      <ChatCircleDots size={20} weight={fsChat ? "fill" : "regular"} />
+                    </button>
+                  </Tip>
+                )}
+                <Tip label={isFullscreen ? "Exit fullscreen" : "Go fullscreen"} hint="F">
+                  <button onClick={toggleFullscreen} aria-pressed={isFullscreen} className={BAR_BUTTON} aria-label="Fullscreen">
+                    <CornersOut size={20} />
+                  </button>
+                </Tip>
+              </div>
             </div>
             </div>
 
