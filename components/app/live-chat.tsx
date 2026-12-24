@@ -15,6 +15,7 @@ import {
   Gift,
   MonitorPlay,
   Prohibit,
+  Bookmark,
   PushPin,
   ShieldStar,
   SignIn,
@@ -1442,15 +1443,17 @@ export function LiveChat({
           )}
         >
           {pinned && (
+            // Figma "Pinned by …": a bookmark and the words, on the surface.
             <div
+              aria-label={`Pinned by ${pinned.username}`}
+              title={`Pinned by ${pinned.username}`}
               className={cn(
-                "sticky top-0 z-10 mb-1 flex items-start gap-2 rounded-[12px] px-3 py-2",
-                overlay ? "w-fit max-w-full bg-black/60" : "bg-surface-raised"
+                "sticky top-0 z-10 mb-1 flex items-center gap-2.5 rounded-[12px] px-3",
+                overlay ? "w-fit max-w-full bg-black/60 py-2" : "min-h-11 bg-surface py-2.5"
               )}
             >
-              <PushPin size={13} weight="fill" className="mt-0.5 shrink-0 text-ember-hi" />
-              <p className={cn("min-w-0 flex-1 text-[12.5px] leading-snug", overlay ? "text-white/90" : "text-foreground/90")}>
-                <span className="mr-1.5 font-semibold">{pinned.username}</span>
+              <Bookmark size={16} className={cn("shrink-0", overlay ? "text-white/80" : "text-chili-hi")} />
+              <p className={cn("min-w-0 flex-1 text-[14px] leading-5 font-medium", overlay ? "text-white/90" : "text-foreground")}>
                 {pinned.content}
               </p>
               {canModerate && (
