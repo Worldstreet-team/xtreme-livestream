@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, type ReactNode } from "react";
-import { ArrowRight, Bell, CaretDown, ChatText, Check, Eye, EyeSlash, Lock, Monitor, PencilSimple, SignalStream, VideoCamera, X } from "@/components/icons";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, Bell, CameraRotate, CaretDown, ChatText, Check, Eye, EyeSlash, Lock, Microphone, MicrophoneSlash, Monitor, PencilSimple, SignalStream, VideoCamera, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Switch as SwitchPrimitive } from "radix-ui";
+import { CategoryChooser } from "@/components/app/category-chooser";
 import { CATEGORIES } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
@@ -409,5 +410,72 @@ export function PreflightDialog({
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+/* ── Phones: the camera broadcast (Figma 11, IRL) ─────────────────────── */
+
+/** The title and category over the camera before going live (Figma IRL 01): the title types in place, the category opens the chooser. */
+export function PhoneDetailsCard({ title, onTitle, category, onCategory }: { title: string; onTitle: (v: string) => void; category: string; onCategory: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  return (
+    <div className="rounded-[10px] bg-surface/92 px-3.5 py-3 text-foreground backdrop-blur-sm">
+      <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+        Stream title
+      </label>
+      <input
+        id={id}
+        value={title}
+        onChange={(e) => onTitle(e.target.value)}
+        maxLength={100}
+        placeholder="Name your stream"
+        enterKeyHint="done"
+        className="mt-1 block w-full bg-transparent text-xl font-semibold text-foreground outline-none placeholder:text-muted-foreground"
+      />
+      <div className="mt-3 border-t border-line-subtle pt-2">
+        <button ref={anchor} type="button" onClick={() => setOpen(true)} className="press flex h-9 w-full items-center justify-between text-sm">
+          <span className="font-medium text-muted-foreground">Category</span>
+          <span className="flex items-center gap-1.5 font-medium text-foreground">
+            {category}
+            <CaretDown size={18} className="text-subtle" />
+          </span>
+        </button>
+      </div>
+      <CategoryChooser open={open} onOpenChange={setOpen} value={category} onChange={onCategory} anchor={anchor} recent label="Category" />
+    </div>
+  );
+}
+
+/** The bottom row of the phone broadcast: Flip and Mute as pills, then the one big action (Go live or End stream). */
+export function PhoneActionRow({ flip, micOn, onMic, children, panel = false }: { flip?: () => void; micOn: boolean; onMic?: () => void; children: ReactNode; /** On the room's drawer rather than over the picture. */ panel?: boolean }) {
+  const quiet = panel ? "bg-control text-foreground hover:bg-control-hover" : "bg-black/55 text-white backdrop-blur-sm hover:bg-black/65";
+  return (
+    <div className="flex items-center gap-2">
+      {flip && (
+        <button type="button" onClick={flip} className={cn("press flex h-12 shrink-0 items-center gap-2 rounded-full px-4 text-base font-medium", quiet)}>
+          <CameraRotate size={20} />
+          Flip
+        </button>
+      )}
+      {onMic && (
+        <button type="button" onClick={onMic} aria-pressed={!micOn} className={cn("press flex h-12 shrink-0 items-center gap-2 rounded-full px-4 text-base font-medium", micOn ? quiet : "bg-chili/25 text-chili-hi")}>
+          {micOn ? <Microphone size={20} weight="fill" /> : <MicrophoneSlash size={20} weight="fill" />}
+          {micOn ? "Mute" : "Unmute"}
+        </button>
+      )}
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+/** The top corners of the phone broadcast: what it is on the left, the connection on the right. */
+export function PhoneStatus({ connected, children }: { connected: "good" | "waiting" | "reconnecting"; children?: ReactNode }) {
+  return (
+    <span className={cn("flex h-7 items-center gap-1.5 rounded-full bg-black/45 px-2.5 text-[13px] font-medium backdrop-blur-sm", connected === "good" ? "text-white" : "text-ember-hi")}>
+      {connected === "good" ? <Check size={16} className="text-tone-green-ink" /> : <span className="size-1.5 animate-pulse rounded-full bg-ember" />}
+      {children ?? (connected === "good" ? "Connected" : connected === "waiting" ? "Waiting for camera" : "Reconnecting")}
+    </span>
   );
 }

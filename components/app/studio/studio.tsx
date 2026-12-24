@@ -12,6 +12,7 @@ import {
   Copy,
   CurrencyDollar,
   Broadcast,
+  Lock,
   SignalStream,
   Lightning,
   Eye,
@@ -73,7 +74,7 @@ import {
 } from "@/components/app/studio/control-room";
 import { readTestAlert } from "@/lib/test-alert";
 import { NoSessionNotice } from "@/components/app/studio/no-session";
-import { PreflightDialog, SetupBar, SetupColumn, SourceSwitch, StreamInfoDialog } from "@/components/app/studio/studio-setup";
+import { PhoneActionRow, PhoneDetailsCard, PhoneStatus, PreflightDialog, SetupBar, SetupColumn, SourceSwitch, StreamInfoDialog } from "@/components/app/studio/studio-setup";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -745,6 +746,8 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   const [testAlertText, setTestAlertText] = useState("");
   /* ---- The Studio setup on a computer (Figma 02, 03, 13) ---- */
   const [streamInfoOpen, setStreamInfoOpen] = useState(false);
+  /** Phones on air: the audio desk, run of show and prompter keys, shown on a tap. */
+  const [phoneTools, setPhoneTools] = useState(false);
   /** Before you go live: open with a still of the preview, or null. */
   const [preflight, setPreflight] = useState<{ snapshot: string | null } | null>(null);
   /** Gift alerts over the host's own preview (On-screen overlays → Alerts). */
@@ -3587,11 +3590,12 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
    * a second tap calls it off; nothing holds it back but a camera or mic
    * the browser won't hand over — and then it says why, with the fix.
    */
-  const goLiveAction = (variant: "console" | "picture") => {
+  /** "row": the button alone, for the phone's bottom row (Figma IRL), its note shown by the row's owner. */
+  const goLiveAction = (variant: "console" | "picture" | "row") => {
     const counting = countdown.running;
     return (
       <div className={variant === "console" ? "p-4 pt-3" : undefined}>
-        {practice && !counting && (
+        {practice && !counting && variant !== "row" && (
           <div className="mb-2.5 flex justify-center">
             <button
               type="button"
@@ -3611,7 +3615,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
           disabled={!counting && (Boolean(blocker) || isConnecting)}
           aria-label={counting ? `Going live in ${countdown.count} — tap to cancel` : undefined}
           // The size's own height stands unless overridden outright (tailwind-merge keeps both).
-          className={cn("w-full gap-2", variant === "picture" ? "h-14! text-[17px]" : "text-[16px]", counting && "bg-chili/85")}
+          className={cn("w-full gap-2", variant === "picture" ? "h-14! text-[17px]" : variant === "row" ? "h-12! text-base font-medium" : "text-[16px]", counting && "bg-chili/85")}
         >
           {isConnecting ? (
             <>
@@ -3636,7 +3640,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
             </>
           )}
         </Button>
-        <p className={cn("mt-2.5 text-center text-[12px]", variant === "picture" ? "text-white/70" : "text-muted-foreground/70")} role={blocker ? "status" : undefined}>
+        <p className={cn("mt-2.5 text-center text-[12px]", variant === "row" && "hidden", variant === "picture" ? "text-white/70" : "text-muted-foreground/70")} role={blocker ? "status" : undefined}>
           {blocker && !isConnecting ? (
             <>
               {blocker.why}{" "}
@@ -3694,13 +3698,14 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   };
   const roomHeader = (
     <div className="shrink-0 px-4 pt-3 pb-2">
-      <div className="flex items-center gap-2">
+      {/* Phones keep the numbers in the LIVE capsule (Figma IRL 02), so the chat keeps the room. */}
+      <div className={cn("flex items-center gap-2", phone && "hidden")}>
         {statChip("viewers", <Eye size={15} weight="bold" />, <span className="font-mono tabular-nums">{viewerCount}</span>, "watching")}
         {statChip("stats", <Gift size={15} weight="fill" className={panel === "stats" ? undefined : "text-value"} />, <span className={cn("font-money text-[15px] leading-none", panel !== "stats" && "text-value")}>{tipsLabel}</span>, "gifts")}
       </div>
       {/* The tools, named; the open one a white pill. With the chat on screen, none is open. */}
       <RoomTabs
-        className="mt-3"
+        className={phone ? "mt-1" : "mt-3"}
         label="Your room"
         items={roomTabs}
         value={chatOnScreen.tabValue !== null && roomTabs.some((t) => t.id === chatOnScreen.tabValue) ? chatOnScreen.tabValue : null}
@@ -5022,14 +5027,20 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         <div className="flex items-center gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] md:px-4 md:pt-4">
           {!isLive ? (
             <>
-              <Link href="/explore" aria-label="Back" className="obj press flex size-11 items-center justify-center rounded-full text-white md:hidden"><CaretLeft size={20} weight="bold" /></Link>
-              {/* The source (camera, screen, OBS) lives in More now: the screen is the camera and one button. */}
-              <span className="flex-1" />
-              {source === "camera" ? (
-                roundButton({ onClick: flipCamera, label: "Flip camera", children: <CameraRotate size={22} /> })
-              ) : (
-                <span className="size-11 md:hidden" />
+              <Link href="/creator" aria-label="Back to Creator Home" className="obj press flex size-11 items-center justify-center rounded-full text-white md:hidden"><CaretLeft size={20} weight="bold" /></Link>
+              {/* Phones (Figma IRL 01): what this is on the left, the camera's state on the right; Flip is in the bottom row. */}
+              {mode === "phone" && (
+                <span className="flex h-7 items-center gap-1.5 rounded-full bg-black/45 px-2.5 text-[13px] font-medium text-white backdrop-blur-sm">
+                  <Lock size={15} />
+                  Private preview
+                </span>
               )}
+              <span className="flex-1" />
+              {mode === "phone" ? (
+                <PhoneStatus connected={source !== "camera" || previewTrack ? "good" : "waiting"}>{source === "camera" ? undefined : source === "screen" ? "Screen" : "Encoder"}</PhoneStatus>
+              ) : source === "camera" ? (
+                roundButton({ onClick: flipCamera, label: "Flip camera", children: <CameraRotate size={22} /> })
+              ) : null}
             </>
           ) : control ? (
             // The Control Room's session bar carries LIVE, the clock and the title; Vivid stays on the stage.
@@ -5065,7 +5076,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
                   </button>
                 </Tip>
               </span>
-              {conn === "live" && health.verdict && <HealthChip verdict={health.verdict} onOpen={() => openPanel("stats")} />}
+              {conn === "live" && health.verdict && mode !== "phone" && <HealthChip verdict={health.verdict} onOpen={() => openPanel("stats")} />}
               {conn !== "live" && (
                 <span className="obj flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-ember-hi">
                   <span className="size-1.5 animate-pulse rounded-full bg-ember" />
@@ -5079,13 +5090,8 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
                 </span>
               )}
               {mode === "phone" ? (
-                <>
-                  <BrandMark size={24} className="ml-auto drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]" />
-                  <button type="button" onClick={() => setConfirmDialog("end")} className="obj press flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2.5 text-[13px] font-semibold text-chili-hi hover:text-white">
-                    <Stop size={14} weight="fill" />
-                    End
-                  </button>
-                </>
+                // Figma IRL 02: the connection on the right; End stream is in the room's bottom row.
+                <span className="ml-auto">{conn === "live" && <PhoneStatus connected="good">{health.verdict && health.verdict.level !== "good" ? health.verdict.label : undefined}</PhoneStatus>}</span>
               ) : (
                 // The top bar steps aside while live, so the title and Vivid ride the stage instead.
                 <div className="ml-auto flex min-w-0 items-center gap-2">
@@ -5100,7 +5106,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         </div>
 
         {/* Pre-live: camera status, under the source picker. */}
-        {!isLive && source === "camera" && previewTrack && (
+        {!isLive && source === "camera" && previewTrack && mode !== "phone" && (
           <div className="absolute top-[calc(max(env(safe-area-inset-top),12px)+3.5rem)] left-3 z-20 flex gap-1.5 md:top-[4.5rem] md:left-4">
             <span className="obj flex h-7 items-center gap-2 rounded-full px-3 text-[11.5px] font-medium text-white/85">
               <span className="size-1.5 rounded-full bg-emerald-400" />
@@ -5190,13 +5196,16 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         {/* ---- Phone live: the camera's own controls ride the picture ---- */}
         {isLive && mode === "phone" && source !== "obs" && (
           <div className="absolute top-[calc(max(env(safe-area-inset-top),12px)+3.5rem)] right-3 z-20 flex flex-col items-center gap-2.5">
-            {roundButton({ onClick: toggleMic, label: micEnabled ? "Mute your mic" : "Unmute your mic", danger: !micEnabled, children: micEnabled ? <Microphone size={22} /> : <MicrophoneSlash size={22} /> })}
-            {roundButton({ onClick: () => setPanel(panel === "audio" ? "chat" : "audio"), label: panel === "audio" ? "Close the audio desk" : "Open the audio desk", active: panel === "audio", children: <Faders size={22} /> })}
+            {/* Figma IRL 02 keeps the picture clear: Flip and Mute are in the bottom row, the rest one tap away. */}
             {roundButton({ onClick: toggleCam, label: camEnabled ? "Turn your camera off" : "Turn your camera on", danger: !camEnabled, children: camEnabled ? <VideoCamera size={22} /> : <VideoCameraSlash size={22} /> })}
-            {/* Phones can't share a screen; a camera flips. */}
-            {source === "camera" && roundButton({ onClick: flipCamera, label: "Flip camera", children: <CameraRotate size={22} /> })}
-            {roundButton({ onClick: () => setPanel(panel === "show" ? "chat" : "show"), label: panel === "show" ? "Close the run of show" : "Open the run of show", active: panel === "show", children: <Playlist size={21} /> })}
-            {roundButton({ onClick: () => setPrompterOn((on) => !on), label: prompterOn ? "Hide the teleprompter" : "Show the teleprompter", active: prompterOn, children: <ClapperboardText size={21} /> })}
+            {roundButton({ onClick: () => setPhoneTools((v) => !v), label: phoneTools ? "Fewer tools" : "More tools", active: phoneTools, children: <DotsThree size={22} weight="bold" /> })}
+            {phoneTools && (
+              <>
+                {roundButton({ onClick: () => setPanel(panel === "audio" ? "chat" : "audio"), label: panel === "audio" ? "Close the audio desk" : "Open the audio desk", active: panel === "audio", children: <Faders size={22} /> })}
+                {roundButton({ onClick: () => setPanel(panel === "show" ? "chat" : "show"), label: panel === "show" ? "Close the run of show" : "Open the run of show", active: panel === "show", children: <Playlist size={21} /> })}
+                {roundButton({ onClick: () => setPrompterOn((on) => !on), label: prompterOn ? "Hide the teleprompter" : "Show the teleprompter", active: prompterOn, children: <ClapperboardText size={21} /> })}
+              </>
+            )}
             {vividOnAir && talkHold({ phone: true })}
           </div>
         )}
@@ -5204,10 +5213,37 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         {/* ---- Phone, pre-live: the camera and one big button. A title and
             a category if you like; everything else is behind More. ---- */}
         {mode === "phone" && !isLive && (
-          <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col gap-3 px-4 pb-[max(env(safe-area-inset-bottom),16px)]">
+          <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col gap-3 px-3 pb-[max(env(safe-area-inset-bottom),16px)]">
             {setupNotices && <div className="rounded-[14px] bg-surface text-foreground">{setupNotices}</div>}
-            {!countdown.running && quickFields("picture")}
-            {goLiveAction("picture")}
+            {!countdown.running && (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  {practice ? (
+                    <button type="button" onClick={() => setPractice(false)} className="press flex h-7 items-center gap-1.5 rounded-full bg-ember px-3 text-[12px] font-bold text-on-ember" aria-label="Practice run is on, turn it off">
+                      Practice run
+                      <X size={11} weight="bold" />
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  {moreButton("pill")}
+                </div>
+                <PhoneDetailsCard title={title} onTitle={setTitle} category={category} onCategory={(c) => setCategory(c as Category)} />
+              </>
+            )}
+            {blocker && !isConnecting && (
+              <p role="status" className="rounded-[10px] bg-black/60 px-3 py-2 text-center text-[12.5px] text-white/85">
+                {blocker.why}{" "}
+                {blocker.fix && (
+                  <button type="button" onClick={blocker.onFix} className="font-semibold text-ember-hi underline-offset-2 hover:underline">
+                    {blocker.fix}
+                  </button>
+                )}
+              </p>
+            )}
+            <PhoneActionRow flip={source === "camera" && !countdown.running ? flipCamera : undefined} micOn={micEnabled} onMic={source !== "obs" && !countdown.running ? () => void toggleMic() : undefined}>
+              {goLiveAction("row")}
+            </PhoneActionRow>
           </div>
         )}
 
@@ -5431,7 +5467,26 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
           games and more are its tabs; fold it to the thumb for a clean
           picture, pull it up when the room needs you. ---- */}
       {isLive && streamId && mode === "phone" && (
-        <DragSheet label="Your room" collapsible detents={[0.46, 0.84]} defaultDetent={0} {...chatOnScreen.sheet} header={<div className="pb-1">{roomHeader}</div>}>
+        <DragSheet
+          label="Your room"
+          collapsible
+          detents={[0.46, 0.84]}
+          defaultDetent={0}
+          {...chatOnScreen.sheet}
+          header={
+            <div className="pb-1">
+              {/* Figma IRL 02's bottom row: Flip, Mute, End stream. */}
+              <div className="px-4 pt-2">
+                <PhoneActionRow panel flip={source === "camera" ? flipCamera : undefined} micOn={micEnabled} onMic={source !== "obs" ? () => void toggleMic() : undefined}>
+                  <Button variant="live" onClick={() => setConfirmDialog("end")} className="h-12! w-full text-base font-medium">
+                    {practice ? "End practice" : "End stream"}
+                  </Button>
+                </PhoneActionRow>
+              </div>
+              {roomHeader}
+            </div>
+          }
+        >
           {/* Compact (the chat on screen), this hugs the composer and the sheet hugs it. */}
           <div className={cn(!chatOnScreen.compact && "h-full", panel !== "chat" && "hidden")}>
             <LiveChat
