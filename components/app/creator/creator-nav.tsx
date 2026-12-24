@@ -42,8 +42,9 @@ export const CREATOR_TOOLS = [
 export type CreatorPlace = "home" | "studio" | "control" | "tools";
 
 /** Which of the bar's places a URL is. */
-export function creatorPlace(pathname: string, view: string | null): CreatorPlace {
-  if (pathname === "/studio") return view === "control" ? "control" : "studio";
+export function creatorPlace(pathname: string, view: string | null, live = false): CreatorPlace {
+  // On air, the Studio is the Control Room (Figma 05).
+  if (pathname === "/studio") return view === "control" || live ? "control" : "studio";
   if (pathname === "/creator") return "home";
   return "tools";
 }
@@ -65,7 +66,8 @@ export function CreatorNav() {
 function WithPlace() {
   const pathname = usePathname();
   const view = useSearchParams().get("view");
-  return <Bar place={creatorPlace(pathname, view)} />;
+  const live = useLiveSession();
+  return <Bar place={creatorPlace(pathname, view, Boolean(live))} />;
 }
 
 function Bar({ place }: { place: CreatorPlace }) {

@@ -126,6 +126,8 @@ interface LiveChatProps {
   compact?: boolean;
   /** Host: the "Show chat on screen" switch — under the panel's header, or atop the sheet's list. */
   onScreen?: { on: boolean; onChange: (on: boolean) => void } | null;
+  /** The host has paused the chat to read (the Control Room's Pause): new lines wait behind the pill, here only. */
+  hold?: boolean;
 }
 
 type LaneLine = LaneEntry & { kind: "line" };
@@ -189,6 +191,7 @@ export function LiveChat({
   lane = null,
   compact = false,
   onScreen = null,
+  hold = false,
 }: LiveChatProps) {
   const skin: ChatSkin = variant === "overlay" ? "overlay" : "panel";
   const overlay = skin === "overlay";
@@ -273,6 +276,7 @@ export function LiveChat({
   // the same persisted message must not both appear.
   const seenIdsRef = useRef<Set<string>>(new Set());
   const pausedRef = useRef(false);
+  const holdRef = useRef(false);
   /** Lines appended since the scroll last caught up. */
   const appendedRef = useRef(0);
   const arrivalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -644,12 +648,21 @@ export function LiveChat({
     appendedRef.current = 0;
     const el = scrollRef.current;
     if (!el) return;
-    if (pausedRef.current) {
+    if (pausedRef.current || holdRef.current) {
       if (added > 0) setUnseen((u) => u + added);
       return;
     }
     el.scrollTop = el.scrollHeight;
   }, [messages]);
+
+  // Unpaused: back to the latest.
+  useEffect(() => {
+    holdRef.current = Boolean(hold);
+    if (hold) return;
+    setUnseen(0);
+    const el = scrollRef.current;
+    if (el && !pausedRef.current) el.scrollTop = el.scrollHeight;
+  }, [hold]);
 
   // Out of compact (the full chat opened over the lane): the list was out of
   // layout while lines arrived, so it lands on the latest now.
@@ -1496,7 +1509,7 @@ export function LiveChat({
           ))}
         </div>
 
-        {paused && unseen > 0 && (
+        {(paused || hold) && unseen > 0 && (
           <button
             type="button"
             onClick={jumpToLatest}

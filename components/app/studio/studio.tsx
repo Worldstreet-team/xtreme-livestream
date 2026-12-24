@@ -40,10 +40,38 @@ import {
   Ticket,
   Faders,
   Playlist,
+  Pulse,
   ClapperboardText,
   CaretRight,
   Shield,
 } from "@/components/icons";
+import {
+  CaptureControls,
+  CaptureTool,
+  ChatColumnHead,
+  CONTROL_ROWS,
+  DEFAULT_WORKSPACE,
+  DevicesDialog,
+  HealthColumn,
+  LiveActivity,
+  onAirClock,
+  placeWorkspace,
+  ProgramPreviewChrome,
+  QuickActions,
+  readWorkspace,
+  saveWorkspace,
+  SessionBar,
+  StageHeader,
+  TestAlertBanner,
+  useMicLevel,
+  WorkspaceEditor,
+  type ActivityItem,
+  type ActivityKind,
+  type RoomTool,
+  type Workspace,
+} from "@/components/app/studio/control-room";
+import { readTestAlert } from "@/lib/test-alert";
+import { NoSessionNotice } from "@/components/app/studio/no-session";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -699,6 +727,35 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   const audioTrackRef = useRef<LocalAudioTrack | null>(null);
   const videoElRef = useRef<HTMLVideoElement>(null);
   const startTimeRef = useRef<Date | null>(null);
+  /** The mic's own track, for the Control Room's level meter. */
+  const micTrackOf = useCallback(() => audioTrackRef.current?.mediaStreamTrack ?? null, []);
+
+  /* ---- The Control Room (desktop, on air): its workspace, its private tools and its log ---- */
+  const [workspace, setWorkspace] = useState<Workspace>(DEFAULT_WORKSPACE);
+  /** Edit workspace: the arrangement being tried, or null. */
+  const [workspaceDraft, setWorkspaceDraft] = useState<Workspace | null>(null);
+  /** Wide enough for the health column beside the stage and the chat. */
+  const [roomy, setRoomy] = useState(true);
+  const [programPreview, setProgramPreview] = useState(false);
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  const [chatHeld, setChatHeld] = useState(false);
+  const [testAlertKey, setTestAlertKey] = useState(0);
+  const [testAlertText, setTestAlertText] = useState("");
+  /** What happened on air, newest first: the start, gifts, markers, scene changes. The host's only; never sent. */
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const logActivity = (kind: ActivityKind, label: string) =>
+    setActivity((a) => [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, kind, label, at: onAirClock(startTimeRef.current) }, ...a].slice(0, 100));
+  useEffect(() => {
+    const t = setTimeout(() => setWorkspace(readWorkspace()), 0);
+    const mq = window.matchMedia("(min-width: 1280px)");
+    const apply = () => setRoomy(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => {
+      clearTimeout(t);
+      mq.removeEventListener("change", apply);
+    };
+  }, []);
   const elapsedInterval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Preview camera locally before going live
@@ -1232,6 +1289,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
           // …and, with the auto-director on, the host alone for their reaction.
           if (cents >= 2000) directorReactRef.current();
           playTipChime();
+          logActivity("gift", `${data.username} sent ${label}`);
           setTipAlerts((prev) => [
             ...prev.slice(-2),
             {
@@ -1849,6 +1907,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
       setConn("live");
       setIsLive(true);
       setPanel("chat");
+      setActivity([{ id: `start-${Date.now()}`, kind: "start", label: practice ? "Practice started" : "Stream started", at: "00:00:00" }]);
       // The first time on air (a practice run counts), the walkthrough shows the live console.
       if (!resume) tourAction("first-live");
       return true;
@@ -4463,6 +4522,46 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
   /** Only a mouse gets the three-second hide; touch screens keep their controls. */
   const dockHidden = mode === "side" && !controlsVisible;
 
+  /* ---- The Control Room: on air on a computer (Figma 09, 05) ---- */
+  const control = isLive && mode === "side";
+  const place = placeWorkspace(workspaceDraft ?? workspace, { health: roomy });
+  const micLevel = useMicLevel(micTrackOf, (control && micEnabled && source !== "obs") || devicesOpen);
+  const sceneName = scene.card === "brb" ? "Be right back" : scene.card === "starting-soon" ? "Starting soon" : scene.card === "ending" ? "Ending" : "Main";
+  const sharingScreen = source === "screen" || screenShareActive;
+  const captureStatus =
+    source === "obs"
+      ? obsFeedActive
+        ? "Encoder connected"
+        : feedDropped
+          ? "Encoder disconnected · reconnecting"
+          : "Waiting for your encoder"
+      : [sharingScreen ? "Sharing screen" : camEnabled ? "Camera on" : "Camera off", micEnabled ? "Mic on" : "Mic off"].join(" · ");
+  const roomTools: RoomTool<Panel>[] = [
+    ...roomTabs.map((t) => ({ id: t.id, label: t.id === "chat" ? "Live chat" : t.label, icon: t.icon, badge: t.badge ?? undefined })),
+    { id: "viewers", label: "Viewers", icon: Eye },
+    ...(roomy ? [] : [{ id: "stats" as Panel, label: "Stream health", icon: Pulse }]),
+    ...(source !== "obs" ? [{ id: "audio" as Panel, label: "Audio desk", icon: Faders }] : []),
+    { id: "show", label: "Run of show", icon: Playlist },
+  ];
+  const quick = {
+    edit: () => setDetailsOpen(true),
+    testAlert: () => {
+      setTestAlertText(readTestAlert());
+      setTestAlertKey((k) => k + 1);
+      logActivity("alert", "Test alert · private");
+    },
+    marker: () => logActivity("marker", "Marker added"),
+    brb: () => {
+      const back = scene.card === "brb";
+      void applyScene({ card: back ? null : "brb" }).then((err) => (err ? setError(err) : logActivity("scene", back ? "Back to Main" : "Switched to Be right back")));
+    },
+  };
+  const pickDevice = async (kind: "videoinput" | "audioinput", deviceId: string) => {
+    if (liveRoom) await liveRoom.switchActiveDevice(kind, deviceId);
+    else if (kind === "videoinput") await videoTrackRef.current?.restartTrack({ deviceId });
+    else await audioTrackRef.current?.restartTrack({ deviceId });
+  };
+
   return (
     <>
     <div
@@ -4471,19 +4570,67 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
       // while the broadcast carries on in the corner.
       inert={minimized}
       className={cn(
-        "relative w-full overflow-hidden text-white",
-        mode === "phone" ? "h-[100dvh] bg-black" : cn("bg-background", isLive ? "h-[100dvh]" : "h-[calc(100dvh-4rem)]"),
+        "relative w-full overflow-hidden",
+        // Under the creator bar on a computer, which stays up while you're live (Figma 09).
+        mode === "phone" ? "h-[100dvh] bg-black text-white" : control ? "grid h-[calc(100dvh-4rem-1px)] bg-canvas-subtle text-foreground" : "h-[calc(100dvh-4rem-1px)] bg-background text-white",
         minimized && "hidden"
       )}
+      style={control ? { gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gridTemplateRows: CONTROL_ROWS(place.hasBottom) } : undefined}
     >
+      {control && (
+        <>
+          <div style={{ gridColumn: "1 / -1", gridRow: "1" }}>
+            <SessionBar
+              practice={practice}
+              recording={recordingOnAir}
+              clock={onAirClock(startTimeRef.current)}
+              title={title}
+              category={category}
+              viewers={viewerCount}
+              reconnecting={source !== "obs" && conn !== "live"}
+              onEdit={quick.edit}
+              onViewers={() => setPanel("viewers")}
+              onEditWorkspace={() => setWorkspaceDraft((d) => (d ? null : workspace))}
+              editingWorkspace={workspaceDraft !== null}
+              onEnd={() => setConfirmDialog("end")}
+            />
+          </div>
+          {workspaceDraft && (
+            <div style={{ gridColumn: "1 / -1", gridRow: "2" }}>
+              <WorkspaceEditor
+                draft={workspaceDraft}
+                onChange={setWorkspaceDraft}
+                onCancel={() => setWorkspaceDraft(null)}
+                onReset={() => setWorkspaceDraft(DEFAULT_WORKSPACE)}
+                onSave={() => {
+                  setWorkspace(workspaceDraft);
+                  saveWorkspace(workspaceDraft);
+                  setWorkspaceDraft(null);
+                }}
+              />
+            </div>
+          )}
+          <div style={place.style.previewHead} className="min-w-0 px-4 pt-1">
+            <StageHeader sceneName={sceneName} onPreview={() => setProgramPreview(true)} />
+          </div>
+        </>
+      )}
       {/* ---- The stage ---- */}
       <div
+        style={control && !programPreview ? place.style.stage : undefined}
         className={cn(
-          "absolute overflow-hidden bg-black [container-type:size]",
-          mode === "phone" && "inset-0",
+          "overflow-hidden bg-black [container-type:size]",
+          !control && "absolute",
+          // The Control Room: the stage in its grid cell, or large in Program preview (Figma 34) — the same element,
+          // so the live picture never restarts.
+          control &&
+            (programPreview
+              ? "fixed inset-x-[max(1.5rem,calc(50vw-36rem))] top-[calc(max(1.5rem,calc(50dvh-23rem))+3.5rem)] bottom-[max(1.5rem,calc(50dvh-23rem))] z-[56] rounded-b-[16px]"
+              : "relative mx-4 rounded-t-[10px]"),
+          !control && mode === "phone" && "inset-0",
           // Setting up, the fields get the room; on air, the picture takes it back.
           mode === "stacked" && cn("inset-x-3 top-3 rounded-[20px] transition-[height] duration-500 ease-out", isLive ? "h-[56%]" : "h-[46%]"),
-          mode === "side" && "top-4 right-[calc(340px+2rem)] bottom-4 left-4 rounded-[20px] xl:right-[calc(380px+2rem)]",
+          mode === "side" && !control && "top-4 right-[calc(340px+2rem)] bottom-4 left-4 rounded-[20px] xl:right-[calc(380px+2rem)]",
         )}
         onMouseMove={isLive ? showControls : undefined}
         onTouchStart={isLive ? showControls : undefined}
@@ -4568,7 +4715,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
             {/* The Set's stinger between layouts, over the whole picture. */}
             <SetStinger set={activeSet} trigger={scene.layout} />
             {/* The chat on screen (host-only, never in the program): LiveChat draws its lane in here. */}
-            {chatOnScreen.shows && (
+            {chatOnScreen.shows && !(control && programPreview) && (
               <div
                 ref={chatOnScreen.targetRef}
                 style={chatOnScreen.laneStyle}
@@ -4681,6 +4828,9 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
           </div>
         )}
 
+        {/* The private test alert (Quick actions), over the host's own preview only. */}
+        <TestAlertBanner message={testAlertText} playKey={testAlertKey} />
+
         {/* 3·2·1 over the preview, between the tap and the air. */}
         <CountdownOverlay count={countdown.count} />
 
@@ -4719,12 +4869,13 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
           </div>
         )}
 
-        {error && (
+        {error && !(control && programPreview) && (
           <div role="alert" className="absolute top-[4.5rem] right-4 left-4 z-30 flex items-start gap-2 rounded-[12px] bg-chili px-4 py-3 text-[13.5px] font-semibold text-white shadow-[0_18px_40px_-18px_rgba(0,0,0,0.8)] md:right-auto md:max-w-md"><Warning size={16} className="mt-0.5 shrink-0" />{error}</div>
         )}
 
-        {/* ---- Top row ---- */}
-        <div className="absolute top-0 right-0 left-0 z-20 flex items-center gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] md:px-4 md:pt-4">
+        {/* ---- Top row ---- (Program preview shows only what viewers see) */}
+        <div className={cn("absolute top-0 right-0 left-0 z-20", control && programPreview && "hidden")}>
+        <div className="flex items-center gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] md:px-4 md:pt-4">
           {!isLive ? (
             <>
               <Link href="/explore" aria-label="Back" className="obj press flex size-11 items-center justify-center rounded-full text-white md:hidden"><CaretLeft size={20} weight="bold" /></Link>
@@ -4736,6 +4887,11 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
                 <span className="size-11 md:hidden" />
               )}
             </>
+          ) : control ? (
+            // The Control Room's session bar carries LIVE, the clock and the title; Vivid stays on the stage.
+            <div className="ml-auto">
+              <VividLauncher variant="orb" />
+            </div>
           ) : (
             <>
               {/* LIVE, the clock and the room in one capsule — the three numbers a host glances at. */}
@@ -4796,6 +4952,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
               )}
             </>
           )}
+        </div>
         </div>
 
         {/* Pre-live: camera status, under the source picker. */}
@@ -4860,7 +5017,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         )}
 
         {/* ---- Tablet & desktop live: the dock — the camera's keys, the link, End ---- */}
-        {isLive && mode !== "phone" && (
+        {isLive && mode !== "phone" && !control && (
           <div className={cn("absolute inset-x-0 bottom-5 z-20 flex justify-center px-4 transition-[opacity,transform] duration-300", dockHidden && "pointer-events-none translate-y-2 opacity-0")}>
             <div className="obj flex items-center gap-1 rounded-full p-1.5">
               {source !== "obs" && dockButton({ onClick: toggleMic, label: micEnabled ? "Mute your mic" : "Unmute your mic", off: !micEnabled, children: micEnabled ? <Microphone size={21} /> : <MicrophoneSlash size={21} /> })}
@@ -4916,17 +5073,97 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         )}
       </div>
 
+      {/* The Control Room before going live (Figma 25). */}
+      {!isLive && mode !== "phone" && <NoSessionNotice />}
+
+      {/* ---- The Control Room's panels around the stage (Figma 09, 05) ---- */}
+      {control && (
+        <>
+          <div style={place.style.capture} className="mx-4 mb-4 min-w-0">
+            <CaptureControls
+              encoder={source === "obs"}
+              camera={source === "camera"}
+              micOn={micEnabled}
+              camOn={camEnabled}
+              sharing={screenShareActive}
+              level={micLevel}
+              onMic={toggleMic}
+              onCam={toggleCam}
+              onShare={toggleScreenShare}
+              onDevices={() => setDevicesOpen(true)}
+              status={captureStatus}
+              tools={
+                <>
+                  {source === "camera" && (
+                    <CaptureTool label="Flip camera" onClick={flipCamera}>
+                      <CameraRotate size={20} />
+                    </CaptureTool>
+                  )}
+                  {source !== "obs" && (
+                    <CaptureTool label={panel === "audio" ? "Close the audio desk" : "Open the audio desk"} on={panel === "audio"} onClick={() => setPanel(panel === "audio" ? "chat" : "audio")}>
+                      <Faders size={20} />
+                    </CaptureTool>
+                  )}
+                  <CaptureTool label={panel === "show" ? "Close the run of show" : "Open the run of show"} on={panel === "show"} onClick={() => setPanel(panel === "show" ? "chat" : "show")}>
+                    <Playlist size={20} />
+                  </CaptureTool>
+                  <CaptureTool label={prompterOn ? "Hide the teleprompter" : "Show the teleprompter"} on={prompterOn} onClick={() => setPrompterOn((on) => !on)}>
+                    <ClapperboardText size={20} />
+                  </CaptureTool>
+                  <CaptureTool label={shareCopied ? "Link copied" : "Share the stream"} on={shareCopied} onClick={() => void shareStream()}>
+                    {shareCopied ? <Check size={18} weight="bold" /> : <ShareNetwork size={20} />}
+                  </CaptureTool>
+                </>
+              }
+            />
+          </div>
+          {place.style.health && (
+            <div style={place.style.health} className="min-h-0 min-w-0 border-l border-line-subtle">
+              <HealthColumn
+                verdict={health.verdict ?? null}
+                sample={health.samples.at(-1) ?? null}
+                encoder={source === "obs"}
+                inputLabel={source === "obs" ? "Encoder input" : sharingScreen ? "Screen input" : "Camera input"}
+                connected={source === "obs" || conn === "live"}
+                micOn={micEnabled}
+                level={micLevel}
+                viewers={viewerCount}
+                peak={peakViewers}
+                gifts={tipsLabel}
+              />
+            </div>
+          )}
+          {place.style.actions && (
+            <div style={place.style.actions} className={cn("min-h-0 min-w-0 border-t border-line-subtle", !String(place.style.actions.gridColumn).startsWith("1 /") && "border-l")}>
+              <QuickActions brb={scene.card === "brb"} onEdit={quick.edit} onTestAlert={quick.testAlert} onMarker={quick.marker} onBrb={quick.brb} />
+            </div>
+          )}
+          {place.style.activity && (
+            <div style={place.style.activity} className={cn("min-h-0 min-w-0 border-t border-line-subtle", !String(place.style.activity.gridColumn).startsWith("1 /") && "border-l")}>
+              <LiveActivity items={activity} />
+            </div>
+          )}
+        </>
+      )}
+
       {/* ---- Tablet & desktop: the console — setup before, the room during ---- */}
       {mode !== "phone" && (
         <aside
           aria-label={isLive ? "Your room" : "Stream setup"}
           // The category chooser opens over the console, not as a popover beside it.
           data-chooser-host
+          style={control ? place.style.chat : undefined}
           className={cn(
-            "absolute z-20 flex flex-col overflow-hidden rounded-[20px] bg-surface shadow-[inset_0_1px_0_rgba(255,236,230,0.06)]",
-            mode === "side"
-              ? "top-4 right-4 bottom-4 w-[340px] xl:w-[380px]"
-              : cn("inset-x-3 bottom-3 transition-[top] duration-500 ease-out", isLive ? "top-[calc(56%+1.5rem)]" : "top-[calc(46%+1.5rem)]"),
+            "z-20 flex flex-col overflow-hidden",
+            control
+              ? // The Control Room's chat column (Figma 05): the full height, beside the stage.
+                cn("relative min-h-0 border-line-subtle bg-canvas-subtle", place.chatLeft ? "border-r" : "border-l", !place.style.chat && "hidden")
+              : cn(
+                  "absolute rounded-[20px] bg-surface shadow-[inset_0_1px_0_rgba(255,236,230,0.06)]",
+                  mode === "side"
+                    ? "top-4 right-4 bottom-4 w-[340px] xl:w-[380px]"
+                    : cn("inset-x-3 bottom-3 transition-[top] duration-500 ease-out", isLive ? "top-[calc(56%+1.5rem)]" : "top-[calc(46%+1.5rem)]"),
+                ),
           )}
         >
           {!isLive ? (
@@ -4962,7 +5199,11 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
             </>
           ) : (
             <>
-              {roomHeader}
+              {control ? (
+                <ChatColumnHead tools={roomTools} value={panel} onChange={setPanel} chatId="chat" paused={chatHeld} onPause={() => setChatHeld((v) => !v)} />
+              ) : (
+                roomHeader
+              )}
               {/* Live from a computer with no phone in: a phone as a second camera, suggested once. */}
               <SecondCameraTip
                 streamId={streamId}
@@ -4988,6 +5229,7 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
                     onFeatureQueue={(q) => setFeatureQueue(readFeatureQueue(q))}
                     lane={chatOnScreen.lane}
                     onScreen={{ on: chatOnScreen.on, onChange: chatOnScreen.setOn }}
+                    hold={control && chatHeld}
                   />
                 )}
               </div>
@@ -5053,31 +5295,40 @@ export function Studio({ minimized = false }: { minimized?: boolean }) {
         <StreamDetailsSheet phone title={title} category={category} onSave={saveDetails} onClose={() => setDetailsOpen(false)} />
       )}
 
+      {/* The Control Room's dialogs: the devices (Figma 23) and the program, large (Figma 34). */}
+      <DevicesDialog open={devicesOpen} onClose={() => setDevicesOpen(false)} camOn={camEnabled} micOn={micEnabled} onCam={() => void toggleCam()} onMic={() => void toggleMic()} onPick={pickDevice} level={micLevel} />
+      {control && programPreview && <ProgramPreviewChrome onClose={() => setProgramPreview(false)} />}
+
       {/* Ending asks first. Going live doesn't: its 3·2·1 is the moment to change your mind. */}
       {confirmDialog === "end" && (
         <div className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/70 md:items-center">
-          <div className="animate-sheet-up w-full rounded-t-[20px] bg-popover p-6 pb-[max(env(safe-area-inset-bottom),24px)] text-center shadow-[inset_0_1px_0_rgba(255,236,230,0.06)] md:animate-pop-in md:mx-4 md:max-w-sm md:rounded-[20px] md:pb-6">
-            {/* Ending is a quieter chili. */}
-            <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-chili/15">
-              <Warning size={22} className="text-chili-hi" />
+          {/* Figma 08: the question, what it does, and the two answers, End in red. */}
+          <div role="alertdialog" aria-modal="true" aria-labelledby="end-title" className="animate-sheet-up w-full rounded-t-[20px] bg-surface p-6 pb-[max(env(safe-area-inset-bottom),24px)] text-foreground md:animate-pop-in md:mx-4 md:max-w-[408px] md:rounded-[16px] md:pb-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="end-title" className="text-xl font-semibold">{practice ? "End practice run?" : "End stream?"}</h2>
+              <button type="button" onClick={() => setConfirmDialog(null)} aria-label="Close" className="press flex size-8 items-center justify-center rounded-full text-subtle hover:bg-surface-hover hover:text-foreground">
+                <X size={20} />
+              </button>
             </div>
-            <h2 className="font-wide text-[20px] font-bold tracking-[-0.02em]">{practice ? "End the practice run?" : "End the stream?"}</h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+            <p className="mt-6 text-sm leading-relaxed text-subtle">
               {practice
-                ? "The rehearsal ends and can't be resumed. Nothing was recorded or announced."
-                : `Your stream will end for all ${viewerCount} viewer${viewerCount !== 1 ? "s" : ""} and can't be resumed.`}
+                ? "This ends the rehearsal and releases your devices. Nothing was recorded or announced."
+                : `This ends the stream${viewerCount === 0 ? "" : viewerCount === 1 ? " for your 1 viewer" : ` for all ${viewerCount} viewers`} and releases your devices. ${recordingOnAir ? "A replay will be saved to your channel." : "No replay will be created."}`}
             </p>
-            <div className="mt-6 flex gap-2">
-              <button onClick={() => setConfirmDialog(null)} className="press h-11 flex-1 rounded-full bg-control text-sm font-semibold text-foreground transition-colors hover:bg-control-hover">Keep going</button>
-              <button
+            <div className="mt-7 flex items-center justify-between gap-3">
+              <Button variant="outline" onClick={() => setConfirmDialog(null)} className="font-medium">
+                Keep streaming
+              </Button>
+              <Button
+                variant="live"
                 onClick={() => {
                   setConfirmDialog(null);
                   void endStream();
                 }}
-                className="press h-11 flex-1 rounded-full bg-white text-sm font-semibold text-[#0b0708] transition-[filter,background-color] hover:bg-white/90"
+                className="font-medium"
               >
                 {practice ? "End practice" : "End stream"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
