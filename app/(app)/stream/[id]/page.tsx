@@ -2700,7 +2700,8 @@ export default function StreamPage({
         className="fixed inset-0 z-[60] bg-black"
         style={
           {
-            "--band-top": "calc(max(env(safe-area-inset-top), 12px) + 98px)",
+            // Figma "Mobile / Watch": a wide feed's picture starts at the very top; a battle's sits under the bar.
+            "--band-top": wide ? "max(env(safe-area-inset-top), 0px)" : "calc(max(env(safe-area-inset-top), 12px) + 98px)",
             "--band-h": wide ? "min(56.25vw, 40dvh)" : "min(80vw, 40dvh)",
           } as CSSProperties
         }
@@ -2897,7 +2898,13 @@ export default function StreamPage({
             the room's count and the way out. What's on sits under it. */}
         <div className="absolute inset-x-0 top-0 z-30 px-3 pt-[max(env(safe-area-inset-top),12px)]">
           <div className="flex items-center gap-2">
-            <div className="obj flex min-w-0 items-center gap-2 rounded-full p-1">
+            {wide && stream.isLive && (
+              <span className="flex items-center gap-1.5">
+                {preview.on ? <PracticeBadge /> : <LiveBadge size="md" />}
+                <Badge variant="glass" size="md">{formatNumber(connected ? viewerCount : stream.viewers)}</Badge>
+              </span>
+            )}
+            <div className={cn("obj flex min-w-0 items-center gap-2 rounded-full p-1", wide && "hidden")}>
               <Link href={`/c/${streamer.username}`} className="flex min-w-0 items-center gap-2 pr-1">
                 <UserAvatar
                   src={streamer.avatar}
@@ -2930,9 +2937,11 @@ export default function StreamPage({
                   </button>
                 </Tip>
               )}
-              <Badge variant="glass" size="md" icon={<Eye size={13} />}>
-                {formatNumber(connected ? viewerCount : stream.viewers)}
-              </Badge>
+              {!wide && (
+                <Badge variant="glass" size="md" icon={<Eye size={13} />}>
+                  {formatNumber(connected ? viewerCount : stream.viewers)}
+                </Badge>
+              )}
               <Tip label="Leave stream" side="bottom">
                 <button
                   onClick={() => router.push("/explore")}
@@ -2944,7 +2953,7 @@ export default function StreamPage({
               </Tip>
             </div>
           </div>
-          <div className="mt-2 flex items-center gap-1.5">
+          <div className={cn("mt-2 flex items-center gap-1.5", wide && "hidden")}>
             {stream.isLive && (preview.on ? <PracticeBadge /> : <LiveBadge size="md" />)}
             {stream.isLive && aiVoice && <AiVoiceBadge />}
             <Link href={`/browse?category=${encodeURIComponent(stream.category)}`} className="press min-w-0">
@@ -3082,7 +3091,8 @@ export default function StreamPage({
 
         {/* Right action rail — above the chat layer, which is painted after
             it and would otherwise sit over these buttons. */}
-        <div className="absolute right-2.5 bottom-[calc(max(env(safe-area-inset-bottom),10px)+76px)] z-40 flex flex-col items-center gap-3.5">
+        {/* Figma "Mobile / Watch" has no side rail for a wide feed: Ally and Gift sit under the picture. */}
+        <div className={cn("absolute right-2.5 bottom-[calc(max(env(safe-area-inset-bottom),10px)+76px)] z-40 flex flex-col items-center gap-3.5", wide && "hidden")}>
           {/* A sponsored quest on the card that's up: your minutes, a tap from the prize. */}
           {sponsorShown && sponsoredQuest.quest && (
             <RailButton
@@ -3189,11 +3199,35 @@ export default function StreamPage({
             "pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pr-16 pb-[max(env(safe-area-inset-bottom),10px)]",
             // In a battle the chat takes what's left under the scoreboard.
             battleBand && "top-[calc(var(--band-top)+var(--band-h)+132px)]",
-            // A wide feed's band: the chat right under the picture.
-            wide && "top-[calc(var(--band-top)+var(--band-h)+14px)]"
+            // A wide feed (Figma "Mobile / Watch"): the details row under the picture, then the chat panel.
+            wide && "pointer-events-auto top-[calc(var(--band-top)+var(--band-h))] flex flex-col px-0 pr-0 pb-0"
           )}
         >
-          <div className={band ? "h-full" : "h-[46dvh]"}>
+          {wide && (
+            <div className="flex shrink-0 items-center gap-3 bg-canvas px-4 py-3">
+              <Link href={`/c/${streamer.username}`} className="shrink-0" aria-label={`${hostName}'s channel`}>
+                <UserAvatar src={streamer.avatar} name={hostName} size={40} ring="none" />
+              </Link>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base leading-[22px] font-semibold text-foreground">{stream.title}</p>
+                <p className="truncate text-sm text-muted-foreground">
+                  {hostName} · {stream.category}
+                </p>
+              </div>
+              {allyButton("md")}
+              {stream.isLive && !isOwner && !preview.on && (
+                <button
+                  type="button"
+                  onClick={() => openGifts()}
+                  aria-label="Send a gift"
+                  className="press flex size-11 shrink-0 items-center justify-center rounded-full bg-control text-foreground hover:bg-control-hover"
+                >
+                  <Gift size={20} />
+                </button>
+              )}
+            </div>
+          )}
+          <div className={cn(band ? "h-full" : "h-[46dvh]", wide && "min-h-0 flex-1 bg-surface")}>
             <LiveChat
               streamId={id}
               room={roomRef.current}
@@ -3206,7 +3240,7 @@ export default function StreamPage({
                   hostUsername={streamer.username}
                   giftRecipient={{ name: hostName, avatar: streamer.avatar, title: stream.title, live: Boolean(stream.isLive) }}
                   watchOnly={preview.on}
-              variant="overlay"
+              variant={wide ? "panel" : "overlay"}
             />
           </div>
         </div>

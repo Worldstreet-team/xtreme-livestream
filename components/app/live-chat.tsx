@@ -1454,6 +1454,7 @@ export function LiveChat({
             >
               <Bookmark size={16} className={cn("shrink-0", overlay ? "text-white/80" : "text-chili-hi")} />
               <p className={cn("min-w-0 flex-1 text-[14px] leading-5 font-medium", overlay ? "text-white/90" : "text-foreground")}>
+                {!overlay && <span className="block text-[12px] leading-4 font-medium text-chili-hi">Pinned by {pinned.username}</span>}
                 {pinned.content}
               </p>
               {canModerate && (
