@@ -30,7 +30,10 @@ import {
   Gift,
   Info,
   Ticket,
+  DotsThree,
+  Users,
 } from "@/components/icons";
+import { GlassPopover, insideGlassPopover } from "@/components/ui/glass-popover";
 import { Empty } from "@/components/app/empty";
 import { MessageButton } from "@/components/app/message-button";
 import { streamContext } from "@/lib/messaging";
@@ -67,7 +70,7 @@ import { formatNumber, type Category } from "@/lib/categories";
 import { SceneRenderer, type SceneCell } from "@/components/app/scene-renderer";
 import { ReplayPlayer } from "@/components/app/replay-player";
 import type { ReplayView } from "@/lib/replays";
-import { newerGoal, newerHeat, readGoal, readHeat, type StreamGoal, type StreamHeat } from "@/lib/goals";
+import { goalAmount, goalShowing, newerGoal, newerHeat, readGoal, readHeat, type StreamGoal, type StreamHeat } from "@/lib/goals";
 import type { TopFan } from "@/components/app/chat/chat-lines";
 import { readFan, type FanStanding } from "@/components/app/chat/lines";
 import { DEFAULT_SCENE, gainFor, layerOf, newerScene, readBrand, readScene, sceneFromMetadata, type Scene } from "@/lib/scene";
@@ -689,6 +692,27 @@ export default function StreamPage({
   }, [pictureMode, connected, resolved.main, resolved.phone]);
   const [streamEnded, setStreamEnded] = useState(false);
   const [countdown, setCountdown] = useState(3);
+
+  // The "···" menu under the player (Figma "More actions"): Like, Message, chat placement, Report.
+  const [moreAnchor, setMoreAnchor] = useState<DOMRect | null>(null);
+  useEffect(() => {
+    if (!moreAnchor) return;
+    const close = (e: PointerEvent) => {
+      if (!insideGlassPopover(e.target) && !(e.target instanceof Element && e.target.closest("[data-more-trigger]"))) setMoreAnchor(null);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMoreAnchor(null);
+    const shut = () => setMoreAnchor(null);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", shut);
+    window.addEventListener("resize", shut);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", shut);
+      window.removeEventListener("resize", shut);
+    };
+  }, [moreAnchor]);
 
   // Report modal state
   const [showReport, setShowReport] = useState(false);
@@ -3569,7 +3593,9 @@ export default function StreamPage({
                   // A 2v2's four tiles start under the scoreboard's strip,
                   // so the top two keep their faces.
                   stage={pairOpponent ? { top: "92px", height: "calc(100% - 92px)" } : undefined}
-                  goal={opponent ? null : goal}
+                  // Figma "Watch / Controls at rest": the goal sits under the player, beside About. On the
+                  // picture only when the page around it is gone (theater, fullscreen).
+                  goal={opponent || (!theaterMode && !isFullscreen) ? null : goal}
                   heat={heat}
                   brand={brand}
                   hideRestricted={restrictedRegion !== false}
@@ -3970,121 +3996,211 @@ export default function StreamPage({
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {allyButton("md")}
-                {/* Figma: Gift sits beside Follow. */}
-                {stream.isLive && !isOwner && !preview.on && (
-                  <Pill size="md" variant="live" icon={<Gift size={16} weight="fill" />} onClick={() => openGifts()} className="shadow-none!">
-                    Gift
-                  </Pill>
-                )}
-                {!preview.on && <MessageButton username={streamer.username} name={hostName} context={streamContext(stream)} />}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {user &&
-                  !isOwner &&
-                  stream.isLive &&
-                  connected &&
-                  (stageState !== "idle" || lineOpen) &&
-                  (stageState === "idle" ? (
-                    <Pill
-                      variant="ember"
-                      icon={<UsersThree size={16} weight="fill" />}
-                      onClick={requestStage}
-                      disabled={stageBusy}
-                      title="Ask to join this stream with your camera"
-                    >
-                      Join stream
+              {/* Figma "Channel actions" over "Audience & elapsed": Follow and Gift, then the viewers, how long
+                  it's been live, Share and More. Taking the stage stays here too, when the host's line is open. */}
+              <div className="flex flex-col items-end gap-1 @max-xl:w-full @max-xl:items-start">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    {user &&
+                      !isOwner &&
+                      stream.isLive &&
+                      connected &&
+                      (stageState !== "idle" || lineOpen) &&
+                      (stageState === "idle" ? (
+                        <Pill
+                          variant="ember"
+                          icon={<UsersThree size={16} weight="fill" />}
+                          onClick={requestStage}
+                          disabled={stageBusy}
+                          title="Ask to join this stream with your camera"
+                        >
+                          Join stream
+                        </Pill>
+                      ) : stageState === "requested" ? (
+                        <Pill
+                          variant="soft"
+                          tone="ember"
+                          icon={<Clock size={16} />}
+                          onClick={cancelStageRequest}
+                          disabled={stageBusy}
+                          title="Waiting for the host — click to cancel"
+                        >
+                          Asked to join…
+                        </Pill>
+                      ) : stageState === "backstage" ? (
+                        <Pill
+                          variant="soft"
+                          tone="ember"
+                          icon={<VideoCamera size={16} />}
+                          onClick={() => setBackstageOpen((v) => !v)}
+                          aria-expanded={backstageOpen}
+                          title="You're backstage — the host can see and hear you; viewers can't"
+                        >
+                          Backstage
+                        </Pill>
+                      ) : (
+                        <>
+                          <Pill
+                            variant="soft"
+                            tone={stageMicOn ? "green" : "red"}
+                            icon={stageMicOn ? <Microphone size={16} /> : <MicrophoneSlash size={16} />}
+                            onClick={toggleStageMic}
+                            title={stageMicOn ? "Mute your mic" : "Unmute your mic"}
+                          >
+                            {stageMicOn ? "Mic on" : "Muted"}
+                          </Pill>
+                          <Pill variant="soft" tone="red" icon={<SignOut size={16} />} onClick={leaveStage} disabled={stageBusy}>
+                            Leave stage
+                          </Pill>
+                        </>
+                      ))}
+                  {allyButton("md")}
+                  {/* Figma: Gift sits beside Follow. */}
+                  {stream.isLive && !isOwner && !preview.on && (
+                    <Pill size="md" variant="live" icon={<Gift size={16} weight="fill" />} onClick={() => openGifts()} className="shadow-none!">
+                      Gift
                     </Pill>
-                  ) : stageState === "requested" ? (
-                    <Pill
-                      variant="soft"
-                      tone="ember"
-                      icon={<Clock size={16} />}
-                      onClick={cancelStageRequest}
-                      disabled={stageBusy}
-                      title="Waiting for the host — click to cancel"
-                    >
-                      Asked to join…
-                    </Pill>
-                  ) : stageState === "backstage" ? (
-                    <Pill
-                      variant="soft"
-                      tone="ember"
-                      icon={<VideoCamera size={16} />}
-                      onClick={() => setBackstageOpen((v) => !v)}
-                      aria-expanded={backstageOpen}
-                      title="You're backstage — the host can see and hear you; viewers can't"
-                    >
-                      Backstage
-                    </Pill>
-                  ) : (
+                  )}
+                </div>
+                <div className="flex h-[34px] items-center justify-end gap-2">
+                  {stream.isLive && (
                     <>
-                      <Pill
-                        variant="soft"
-                        tone={stageMicOn ? "green" : "red"}
-                        icon={stageMicOn ? <Microphone size={16} /> : <MicrophoneSlash size={16} />}
-                        onClick={toggleStageMic}
-                        title={stageMicOn ? "Mute your mic" : "Unmute your mic"}
-                      >
-                        {stageMicOn ? "Mic on" : "Muted"}
-                      </Pill>
-                      <Pill variant="soft" tone="red" icon={<SignOut size={16} />} onClick={leaveStage} disabled={stageBusy}>
-                        Leave stage
-                      </Pill>
+                      <span className="flex items-center gap-2" title={`${viewerCount.toLocaleString()} watching`}>
+                        <Users size={17} className="text-muted-foreground" aria-hidden />
+                        <span className="text-sm font-semibold text-foreground tabular-nums">{formatNumber(viewerCount)}</span>
+                        <span className="sr-only">watching</span>
+                      </span>
+                      <span className="ml-2 text-sm text-foreground/75 tabular-nums" title="Live for">
+                        <span className="sr-only">Live for </span>
+                        {elapsed}
+                      </span>
                     </>
-                  ))}
-                {!preview.on && (
-                  <>
-                    <Pill
-                      variant={liked ? "soft" : "glass"}
-                      tone="red"
-                      icon={<Heart size={16} weight={liked ? "fill" : "regular"} />}
-                      onClick={toggleLike}
-                      disabled={!user || likeBusy}
-                      aria-pressed={liked}
-                      title={user ? (liked ? "Unlike" : "Like") : "Sign in to like"}
-                    >
-                      {likeCount > 0 ? formatNumber(likeCount) : "Like"}
-                    </Pill>
-                    <Pill
-                      variant="glass"
-                      icon={copied ? <Check size={16} weight="bold" /> : <ShareNetwork size={16} />}
-                      onClick={shareStream}
-                    >
-                      {copied ? "Link copied" : "Share"}
-                    </Pill>
-                  </>
-                )}
-                <Pill
-                  variant="glass"
-                  icon={<Sidebar size={16} />}
-                  onClick={() => setChatPlacement((p) => (p === "side" ? "below" : "side"))}
-                  aria-pressed={chatPlacement === "below"}
-                  title={chatPlacement === "below" ? "Move chat beside the player" : "Move chat below the player"}
-                  className="hidden lg:inline-flex"
-                >
-                  {chatPlacement === "below" ? "Chat beside" : "Chat below"}
-                </Pill>
-                {user && !isOwner && (
-                  <Tip label="Report stream">
-                    <Pill
-                      variant="ghost"
-                      iconOnly
-                      icon={<Flag size={16} />}
-                      aria-label="Report stream"
-                      onClick={() => {
-                        setReportReason("");
-                        setReportDetails("");
-                        setReportDone(false);
-                        setReportError(null);
-                        setShowReport(true);
+                  )}
+                  {!preview.on && (
+                    <Tip label={copied ? "Link copied" : "Share this stream"}>
+                      <button
+                        type="button"
+                        onClick={shareStream}
+                        aria-label={copied ? "Link copied" : "Share this stream"}
+                        className="press flex size-8 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-control hover:text-foreground"
+                      >
+                        {copied ? <Check size={16} weight="bold" /> : <ShareNetwork size={16} />}
+                      </button>
+                    </Tip>
+                  )}
+                  <Tip label="More" disabled={Boolean(moreAnchor)}>
+                    <button
+                      type="button"
+                      data-more-trigger
+                      onClick={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect();
+                        setMoreAnchor((a) => (a ? null : r));
                       }}
-                    />
+                      aria-label="More actions"
+                      aria-haspopup="menu"
+                      aria-expanded={Boolean(moreAnchor)}
+                      className="press flex size-8 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-control hover:text-foreground aria-expanded:bg-control"
+                    >
+                      <DotsThree size={16} weight="bold" />
+                    </button>
                   </Tip>
-                )}
+                  {moreAnchor && (
+                    <GlassPopover anchor={moreAnchor} width={240} className="py-1">
+                      <div role="menu" aria-label="More actions">
+                        {!preview.on && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMoreAnchor(null);
+                              void toggleLike();
+                            }}
+                            disabled={!user || likeBusy}
+                            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-foreground/90 transition-colors hover:bg-tint/[0.04] disabled:opacity-50"
+                          >
+                            <Heart size={15} weight={liked ? "fill" : "regular"} className={liked ? "text-chili-hi" : undefined} />
+                            <span className="flex-1">{user ? (liked ? "Unlike" : "Like") : "Sign in to like"}</span>
+                            {likeCount > 0 && <span className="text-xs text-muted-foreground tabular-nums">{formatNumber(likeCount)}</span>}
+                          </button>
+                        )}
+                        {!preview.on && (
+                          <MessageButton username={streamer.username} name={hostName} context={streamContext(stream)} menuItem />
+                        )}
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMoreAnchor(null);
+                            setChatPlacement((p) => (p === "side" ? "below" : "side"));
+                          }}
+                          className="hidden w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-foreground/90 transition-colors hover:bg-tint/[0.04] lg:flex"
+                        >
+                          <Sidebar size={15} />
+                          {chatPlacement === "below" ? "Move chat beside the player" : "Move chat below the player"}
+                        </button>
+                        {user && !isOwner && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMoreAnchor(null);
+                              setReportReason("");
+                              setReportDetails("");
+                              setReportDone(false);
+                              setReportError(null);
+                              setShowReport(true);
+                            }}
+                            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-red-400 transition-colors hover:bg-tint/[0.04]"
+                          >
+                            <Flag size={15} />
+                            Report stream
+                          </button>
+                        )}
+                      </div>
+                    </GlassPopover>
+                  )}
+                </div>
               </div>
             </div>
+
+            {/* Figma "About the creator" and "Follower goal", under a hairline: the host's bio on the left and the
+                stream's goal on the right (whatever the host is counting: allies, likes or gifts). */}
+            {(streamer.bio?.trim() || (stream.isLive && goalShowing(goal))) && (
+              <>
+                <div className="mt-4 h-px bg-tint/[0.07]" />
+                <div className="mt-3 flex flex-wrap items-start justify-between gap-x-9 gap-y-4">
+                  {streamer.bio?.trim() ? (
+                    <div className="min-w-0 max-w-[724px] flex-1 text-sm leading-5">
+                      <p className="font-semibold text-foreground">About {hostName}</p>
+                      <p className="mt-0.5 text-pretty text-foreground/75">{streamer.bio.trim()}</p>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+                  {stream.isLive && goalShowing(goal) && (
+                    <div className="w-[216px] shrink-0 pt-px" role="group" aria-label={`${goal.title}: ${goalAmount(goal.kind, goal.progress)} of ${goalAmount(goal.kind, goal.target)}`}>
+                      <div className="flex h-5 items-center gap-[5px]">
+                        {goal.kind === "gifts" ? (
+                          <Gift size={15} className="shrink-0 text-chili-hi" aria-hidden />
+                        ) : (
+                          <Heart size={15} className="shrink-0 text-chili-hi" aria-hidden />
+                        )}
+                        <span className="min-w-0 truncate text-[13px] leading-[18px] font-medium text-foreground">{goal.title}</span>
+                        <span className="flex-1" />
+                        <span className="shrink-0 text-xs font-medium text-foreground/75 tabular-nums">
+                          {goalAmount(goal.kind, goal.progress)} / {goalAmount(goal.kind, goal.target)}
+                        </span>
+                      </div>
+                      <div className="mt-[9px] h-[5px] overflow-hidden rounded-full bg-control">
+                        <div
+                          className="h-full rounded-full bg-chili transition-[width] duration-700 ease-out"
+                          style={{ width: `${Math.min(100, (goal.progress / Math.max(1, goal.target)) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
 
             {followError && <p className="mt-3 text-xs text-chili-hi">{followError}</p>}
             {stageError && <p className="mt-3 text-xs text-ember-hi">{stageError}</p>}
