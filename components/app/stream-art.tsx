@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { apiUrl } from "@/lib/api-client";
 import { categoryArt } from "@/lib/category-art";
+import { ImageSquare } from "@/components/icons";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { StreamPreviewThumb } from "@/components/app/stream-preview-thumb";
@@ -45,7 +46,8 @@ export function StreamArt({
   const primary = src ? apiUrl(src) : "";
   // Covers come on paper in the light theme, so a card matches its page.
   const fallback = categoryArt(category, size, useTheme());
-  // Which source we're on: 0 = own thumbnail, 1 = category cover, 2 = chart.
+  // Which source we're on: 0 = own thumbnail, 1 = category cover (no thumbnail at all), 2 = the last resort —
+  // "Thumbnail unavailable" when its own picture failed (Figma), the chart when even the cover did.
   // Reset when the thumbnail arrives late (a tile that mounted before its
   // category loaded should switch to the live cover, not stay on the poster).
   const [stage, setStage] = useState(primary ? 0 : 1);
@@ -65,9 +67,15 @@ export function StreamArt({
           src={current}
           alt={alt}
           loading={lazy ? "lazy" : "eager"}
-          onError={() => setStage((s) => s + 1)}
+          onError={() => setStage((s) => (s === 0 ? 2 : s + 1))}
           className={cn("absolute inset-0 size-full object-cover", imgClassName)}
         />
+      ) : primary ? (
+        // Figma "Isolated feed failures": this stream's own picture didn't load — say so, plainly.
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface text-muted-foreground">
+          <ImageSquare size={20} aria-hidden />
+          <span className="text-[12px] font-medium">Thumbnail unavailable</span>
+        </div>
       ) : (
         <StreamPreviewThumb seed={seed ?? alt} />
       )}

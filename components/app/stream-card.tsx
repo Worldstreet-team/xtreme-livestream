@@ -34,6 +34,7 @@ export function StreamCard({
   variant = "standard",
   showFollow = false,
   impression = null,
+  justEnded = false,
   className,
 }: {
   stream: Stream;
@@ -42,6 +43,8 @@ export function StreamCard({
   showFollow?: boolean;
   /** Where this card is being shown; logs once when half of it is seen for a second. */
   impression?: ImpressionMeta | null;
+  /** Figma "Just ended": it went off air since the shelf loaded — kept once, dimmed, pointing on to its category. */
+  justEnded?: boolean;
   className?: string;
 }) {
   const ref = useImpression<HTMLDivElement>(impression);
@@ -81,9 +84,9 @@ export function StreamCard({
       {/* LIVE in the top corner, who's watching in the bottom one; a finished
           stream shows its length and the peak it reached instead. */}
       <span className="absolute top-2 left-2">
-        {stream.isLive ? <LiveBadge /> : <Badge variant="dark">{stream.duration}</Badge>}
+        {stream.isLive ? <LiveBadge /> : <Badge variant="dark">{justEnded ? "Just ended" : stream.duration}</Badge>}
       </span>
-      <span className="absolute bottom-2 left-2">
+      <span className={cn("absolute bottom-2 left-2", justEnded && "hidden")}>
         <Badge variant="glass" icon={<Eye size={12} weight="bold" />}>
           {stream.isLive ? formatNumber(stream.viewers) : `${formatNumber(stream.peakViewers ?? 0)} peak`}
         </Badge>
@@ -140,7 +143,7 @@ export function StreamCard({
       <div className="mt-2 flex items-start gap-3 md:mt-3">
         <Link
           href={channelHref}
-          className={cn("flex shrink-0", variant !== "large" && "max-md:hidden", coHosts.length > 0 && "-space-x-3")}
+          className={cn("flex shrink-0", variant !== "large" && "max-md:hidden", coHosts.length > 0 && "-space-x-3", justEnded && "opacity-50")}
           aria-label={`${name}'s channel`}
         >
           <UserAvatar
@@ -170,7 +173,8 @@ export function StreamCard({
           <Link href={streamHref}>
             <h3
               className={cn(
-                "font-semibold text-foreground transition-colors group-hover:text-foreground/80",
+                "font-semibold transition-colors",
+                justEnded ? "text-muted-foreground" : "text-foreground group-hover:text-foreground/80",
                 // Figma: 16/22 on a computer; phones wrap to two lines at 14.
                 variant === "large" ? "truncate text-base" : "line-clamp-2 text-sm leading-snug md:truncate md:text-base md:leading-[22px]"
               )}
@@ -181,9 +185,12 @@ export function StreamCard({
           {nameLine}
           <Link
             href={`/browse?category=${encodeURIComponent(stream.category)}`}
-            className="mt-0.5 block w-fit max-w-full truncate text-xs font-medium text-muted-foreground transition-colors hover:text-foreground md:text-sm"
+            className={cn(
+              "mt-0.5 block w-fit max-w-full truncate text-xs font-medium transition-colors md:text-sm",
+              justEnded ? "text-chili-hi hover:underline" : "text-muted-foreground hover:text-foreground"
+            )}
           >
-            {stream.category}
+            {justEnded ? `Browse ${stream.category}` : stream.category}
           </Link>
         </div>
         {showFollow && (

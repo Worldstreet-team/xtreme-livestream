@@ -261,7 +261,7 @@ function Media({ slide, centre }: { slide: Slide; centre: boolean }) {
   return (
     <>
       {slide.kind === "live" && centre ? (
-        <LivePreview streamId={item._id} poster={poster} fallbackSrc={item.previewUrl ?? null} className="absolute inset-0 -z-20" />
+        <LivePreview streamId={item._id} poster={poster} fallbackSrc={item.previewUrl ?? null} stillLabel className="absolute inset-0 -z-20" />
       ) : (
         <div className={cn("absolute inset-0 -z-20", slide.kind === "booked" && "saturate-[.7]")}>{poster}</div>
       )}

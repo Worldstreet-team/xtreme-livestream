@@ -438,6 +438,36 @@ export default function ExplorePage() {
 
 function RowsHome({ home, loading, categories }: { home: HomePage | null; loading: boolean; categories: CategorySummary[] }) {
   const feed = useMemo(() => (home ? buildFeed(home) : null), [home]);
+  // Figma "Isolated feed failures": a room that ended since the last refresh stays in its slot once more,
+  // marked "Just ended", instead of vanishing from under the viewer's cursor.
+  const lastTopRef = useRef<RowItem[]>([]);
+  const [justEnded, setJustEnded] = useState<{ item: RowItem; slot: number; until: number }[]>([]);
+  useEffect(() => {
+    if (!feed) return;
+    const liveIds = new Set([...feed.top, ...feed.small, ...feed.following].map((it) => it._id));
+    const now = Date.now();
+    setJustEnded((held) => [
+      // Already marked: kept for one refresh's length, unless it came back on air.
+      ...held.filter((e) => e.until > now && !liveIds.has(e.item._id)),
+      ...lastTopRef.current.flatMap((item, slot) =>
+        liveIds.has(item._id) || held.some((e) => e.item._id === item._id) ? [] : [{ item: { ...item, isLive: false }, slot, until: now + REFRESH_MS }]
+      ),
+    ]);
+    lastTopRef.current = feed.top;
+  }, [feed]);
+  // Let the last one go when its time is up, even if nothing else refreshes.
+  useEffect(() => {
+    if (justEnded.length === 0) return;
+    const next = Math.min(...justEnded.map((e) => e.until)) - Date.now();
+    const t = setTimeout(() => setJustEnded((held) => held.filter((e) => e.until > Date.now())), Math.max(0, next) + 50);
+    return () => clearTimeout(t);
+  }, [justEnded]);
+  const liveNow = useMemo(() => {
+    if (!feed) return [];
+    const rows: { item: RowItem; ended: boolean }[] = feed.top.map((item) => ({ item, ended: false }));
+    for (const e of justEnded) rows.splice(Math.min(e.slot, rows.length), 0, { item: e.item, ended: true });
+    return rows.slice(0, Math.max(feed.top.length, 1));
+  }, [feed, justEnded]);
 
   if (loading || !home || !feed) {
     return (
@@ -500,10 +530,15 @@ function RowsHome({ home, loading, categories }: { home: HomePage | null; loadin
       {/* Then the Figma handoff's Home: the busiest rooms, the categories as
           box art, and the small rooms that deserve a first viewer, with the
           events after them. */}
-      {feed.top.length > 0 && (
+      {liveNow.length > 0 && (
         <Shelf id="live-now" title="Live now" phoneGrid={2} more={{ label: "All live", href: "/browse?tab=live" }}>
-          {feed.top.map((item, slot) => (
-            <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: "live-now", slot }} />
+          {liveNow.map(({ item, ended }, slot) => (
+            <StreamCard
+              key={item._id}
+              stream={toCard(item)}
+              justEnded={ended}
+              impression={ended ? null : { streamId: item._id, surface: "home", row: "live-now", slot }}
+            />
           ))}
         </Shelf>
       )}
