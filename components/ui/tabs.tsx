@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Plain tabs (owner, 2026-09-23): words on a hairline, no pills, no track.
- * The tab you're on is bright and bold with a short Ember bar under it —
- * the same "you are here" as the rail's dot; the rest sit faint. Counts
+ * The tab you're on takes the brand's colour with a bar the width of its
+ * word under it, as the Figma handoff draws Browse; the rest sit faint. Counts
  * ride along as small numbers. One component for every tab strip in the
  * app, so they all move together. (The name stays PillTabs for callers.)
  */
@@ -60,11 +60,11 @@ export function PillTabs<T extends string>({
               "relative flex shrink-0 items-center whitespace-nowrap transition-colors duration-200 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ember",
               // Phones drop the glyphs, so three tabs fit a 375px screen.
               size === "sm" ? "h-9 gap-1.5 text-[13px]" : "h-10 gap-2 text-[14px] md:text-[15px]",
-              active ? "font-bold text-foreground" : "font-medium text-foreground/50 hover:text-foreground/85"
+              active ? "font-bold text-chili-hi" : "font-medium text-foreground/60 hover:text-foreground/90"
             )}
           >
             {active && (
-              <span aria-hidden className="absolute inset-x-0 -bottom-px mx-auto h-[2px] w-5 rounded-full bg-ember motion-safe:animate-[xt-pop_.3s_var(--ease-spring)_both]" />
+              <span aria-hidden className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-chili motion-safe:animate-[xt-pop_.3s_var(--ease-spring)_both]" />
             )}
             {Icon && (
               <span className="hidden md:inline-flex">

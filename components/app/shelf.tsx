@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CaretLeft, CaretRight } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -26,18 +27,20 @@ export type ShelfSize = "large" | "standard" | "compact";
 /** Narrowest a card may be before the row fits one fewer. */
 const MIN_CARD: Record<ShelfSize, number> = {
   large: 360,
-  standard: 300,
-  compact: 132,
+  // Four to a laptop row, as the Figma handoff lays out Home.
+  standard: 260,
+  // Seven to a row on a computer, as Figma lays out Home's categories.
+  compact: 140,
 };
 
 /** How many cards show at once in the phone's sliding row. */
 const PHONE_VISIBLE: Record<ShelfSize, number> = {
   large: 1.2,
   standard: 1.2,
-  compact: 2.6,
+  compact: 3,
 };
 
-const GAP = 12;
+const GAP = 16;
 /** Space between the two rows of a two-row shelf — room for the text under a card. */
 const ROW_GAP = 20;
 const PHONE_GAP = 12;
@@ -91,6 +94,8 @@ export function Shelf({
   accent,
   rows = 1,
   peek = false,
+  more,
+  phoneGrid,
   children,
   className,
 }: {
@@ -113,6 +118,14 @@ export function Shelf({
    * "3 and 1/2 so it looks a bit cutout"). Arrows still page whole cards.
    */
   peek?: boolean;
+  /** A quiet link at the header's end to the full list ("All live channels ›"). */
+  more?: { label: string; href: string };
+  /**
+   * Phones show the first this-many as a two-across grid instead of a sliding
+   * row, as Figma's touch Home lays out Live now and Small rooms; "more" goes
+   * to the rest.
+   */
+  phoneGrid?: number;
   children: ReactNode;
   className?: string;
 }) {
@@ -151,12 +164,13 @@ export function Shelf({
 
   // On phones every shelf bleeds to the screen edge so the sliding row can
   // run under the page padding and the next card peeks in from the bezel.
-  const bleed = fullBleed || phone;
+  const grid = phone && !!phoneGrid;
+  const bleed = (fullBleed || phone) && !grid;
   const gap = phone ? PHONE_GAP : GAP;
   const across = phone ? PHONE_VISIBLE[size] : peek ? columns + 0.5 : columns;
   const whole = Math.ceil(across) - 1;
   const width = `calc((100% - ${gap * whole}px) / ${across})`;
-  const arrows = !phone && !(edge.start && edge.end);
+  const arrows = !phone && !grid && !(edge.start && edge.end);
   // Two rows only when there's more than one row's worth to show.
   const deep = !phone && rows === 2 && items.length > columns;
   const perPage = columns * 2;
@@ -172,16 +186,25 @@ export function Shelf({
         <div className="min-w-0">
           <h2
             id={`shelf-${id}`}
-            className="flex items-center gap-2.5 font-wide text-[17px] font-bold tracking-[-0.02em] text-foreground md:text-[19px]"
+            className="flex items-center gap-2.5 font-wide text-xl leading-7 font-semibold text-foreground md:text-[22px]"
           >
             {accent}
             <span className="truncate">{title}</span>
           </h2>
           {reason && <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">{reason}</p>}
         </div>
-        {arrows && (
-          <div className="flex shrink-0 gap-1.5">
-            {([-1, 1] as const).map((dir) => (
+        {(arrows || more) && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {more && (
+              <Link
+                href={more.href}
+                className="mr-1.5 flex items-center gap-1 text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {more.label}
+                <CaretRight size={13} weight="bold" />
+              </Link>
+            )}
+            {arrows && ([-1, 1] as const).map((dir) => (
               <button
                 key={dir}
                 type="button"
@@ -198,9 +221,18 @@ export function Shelf({
         )}
       </div>
 
-      <div
-        ref={ref}
-        id={`shelf-row-${id}`}
+      {grid ? (
+        <div id={`shelf-row-${id}`} className="grid grid-cols-2" style={{ columnGap: PHONE_GAP, rowGap: 20 }}>
+          {items.slice(0, phoneGrid).map((child, i) => (
+            <div key={i} className="min-w-0">
+              {child}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div
+          ref={ref}
+          id={`shelf-row-${id}`}
         onScroll={readEdges}
         // Desktop: the row reaches past the page's padding to the panel's
         // edges, so cards slide out under the rails, not at the padding
@@ -223,7 +255,8 @@ export function Shelf({
                 {child}
               </div>
             ))}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

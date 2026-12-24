@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { SealCheck, Play, User } from "@/components/icons";
+import { SealCheck, Play, Eye } from "@/components/icons";
 import { type Stream, formatNumber } from "@/lib/categories";
 import { useImpression, type ImpressionMeta } from "@/lib/impressions";
 import { cn } from "@/lib/utils";
@@ -11,11 +11,10 @@ import { FollowButton } from "@/components/app/follow-button";
 import { Badge, LiveBadge } from "@/components/ui/badge";
 
 /**
- * A stream in a grid or shelf, at its simplest (owner, 2026-09-23: "just
- * the name of the stream and the streamer — high-tier simplicity"). The
- * thumbnail is the card: LIVE and the viewer count on the picture, nothing
- * else. Under it, the face, the title and who's streaming. No tags, no
- * category, no uptime — the shelf's header already says what kind it is.
+ * A stream in a grid or shelf, as the Figma handoff draws it: the thumbnail
+ * is the card, LIVE in its top corner and who's watching in the bottom one.
+ * Under it, the face, then three quiet lines: the title, who's streaming,
+ * and the category. No tags, no uptime.
  *
  * Two targets, not one: the thumbnail and title open the broadcast, while
  * the avatar, name and category open the channel and the category. Nesting
@@ -35,6 +34,7 @@ export function StreamCard({
   variant = "standard",
   showFollow = false,
   impression = null,
+  justEnded = false,
   className,
 }: {
   stream: Stream;
@@ -43,6 +43,8 @@ export function StreamCard({
   showFollow?: boolean;
   /** Where this card is being shown; logs once when half of it is seen for a second. */
   impression?: ImpressionMeta | null;
+  /** Figma "Just ended": it went off air since the shelf loaded — kept once, dimmed, pointing on to its category. */
+  justEnded?: boolean;
   className?: string;
 }) {
   const ref = useImpression<HTMLDivElement>(impression);
@@ -56,7 +58,7 @@ export function StreamCard({
   const thumb = (
     <Link
       href={streamHref}
-      className="group/thumb relative block aspect-video overflow-hidden rounded-sm bg-tint/[0.03]"
+      className="group/thumb relative block aspect-video overflow-hidden rounded-[8px] bg-tint/[0.03] md:rounded-[12px]"
     >
       <StreamArt
         src={stream.thumbnailUrl}
@@ -79,11 +81,13 @@ export function StreamCard({
         </span>
       )}
 
-      {/* LIVE and who's watching, together in the corner; a finished
+      {/* LIVE in the top corner, who's watching in the bottom one; a finished
           stream shows its length and the peak it reached instead. */}
-      <span className="absolute top-2 left-2 flex items-center gap-1">
-        {stream.isLive ? <LiveBadge /> : <Badge variant="dark">{stream.duration}</Badge>}
-        <Badge variant="glass" icon={<User size={11} weight="fill" />}>
+      <span className="absolute top-2 left-2">
+        {stream.isLive ? <LiveBadge /> : <Badge variant="dark">{justEnded ? "Just ended" : stream.duration}</Badge>}
+      </span>
+      <span className={cn("absolute bottom-2 left-2", justEnded && "hidden")}>
+        <Badge variant="glass" icon={<Eye size={12} weight="bold" />}>
           {stream.isLive ? formatNumber(stream.viewers) : `${formatNumber(stream.peakViewers ?? 0)} peak`}
         </Badge>
       </span>
@@ -93,8 +97,10 @@ export function StreamCard({
   const nameLine = (
     <Link
       href={channelHref}
-      className="mt-0.5 flex w-fit max-w-full items-center gap-1 truncate text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
+      className="mt-1 flex w-fit max-w-full items-center gap-1.5 truncate text-xs font-medium text-muted-foreground transition-colors hover:text-foreground md:mt-0.5 md:text-sm"
     >
+      {/* Phones (Figma 02): no avatar column — a small face rides the name line. */}
+      {(variant === "standard" || variant === "badges") && <UserAvatar src={stream.streamer.avatar} name={name} size={22} className="size-[22px] shrink-0 md:hidden" />}
       <span className="truncate">
         {name}
         {coHosts.length > 0 && (
@@ -108,7 +114,7 @@ export function StreamCard({
         <SealCheck
           size={12}
           weight="fill"
-          className="shrink-0 text-sky-400"
+          className="shrink-0 text-chili-hi"
           aria-label="Verified streamer"
         />
       )}
@@ -134,20 +140,20 @@ export function StreamCard({
   return (
     <div ref={ref} className={cn("group", className)}>
       {thumb}
-      <div className={cn("mt-2 flex items-center gap-2.5", variant === "large" && "mt-2.5")}>
+      <div className="mt-2 flex items-start gap-3 md:mt-3">
         <Link
           href={channelHref}
-          className={cn("flex shrink-0", coHosts.length > 0 && "-space-x-3")}
+          className={cn("flex shrink-0", variant !== "large" && "max-md:hidden", coHosts.length > 0 && "-space-x-3", justEnded && "opacity-50")}
           aria-label={`${name}'s channel`}
         >
           <UserAvatar
             src={stream.streamer.avatar}
             name={name}
-            size={variant === "large" ? 34 : 30}
+            size={variant === "large" ? 34 : 32}
             className={cn(
               "shrink-0 transition-opacity hover:opacity-80",
               coHosts.length > 0 && "relative z-10 ring-2 ring-background",
-              variant === "large" ? "size-[34px]" : "size-[30px]"
+              variant === "large" ? "size-[34px]" : "size-8"
             )}
           />
           {coHosts.slice(0, 2).map((g) => (
@@ -155,10 +161,10 @@ export function StreamCard({
               key={g.username}
               src={g.avatar}
               name={g.username}
-              size={variant === "large" ? 34 : 30}
+              size={variant === "large" ? 34 : 32}
               className={cn(
                 "shrink-0 ring-2 ring-background",
-                variant === "large" ? "size-[34px]" : "size-[30px]"
+                variant === "large" ? "size-[34px]" : "size-8"
               )}
             />
           ))}
@@ -167,14 +173,25 @@ export function StreamCard({
           <Link href={streamHref}>
             <h3
               className={cn(
-                "truncate font-semibold text-foreground transition-colors group-hover:text-foreground/80",
-                variant === "large" ? "text-[15px]" : "text-[14px]"
+                "font-semibold transition-colors",
+                justEnded ? "text-muted-foreground" : "text-foreground group-hover:text-foreground/80",
+                // Figma: 16/22 on a computer; phones wrap to two lines at 14.
+                variant === "large" ? "truncate text-base" : "line-clamp-2 text-sm leading-snug md:truncate md:text-base md:leading-[22px]"
               )}
             >
               {stream.title}
             </h3>
           </Link>
           {nameLine}
+          <Link
+            href={`/browse?category=${encodeURIComponent(stream.category)}`}
+            className={cn(
+              "mt-0.5 block w-fit max-w-full truncate text-xs font-medium transition-colors md:text-sm",
+              justEnded ? "text-chili-hi hover:underline" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {justEnded ? `Browse ${stream.category}` : stream.category}
+          </Link>
         </div>
         {showFollow && (
           <FollowButton

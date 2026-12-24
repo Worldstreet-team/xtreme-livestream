@@ -1,28 +1,26 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Eye,
-  SquaresFour,
-  Rows,
+  ArrowLeft,
   Tag,
   Broadcast,
-  Clock,
-  X,
   MagnifyingGlass,
   CaretDown,
+  FunnelSimple,
+  VideoCameraSlash,
 } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { StreamCard } from "@/components/app/stream-card";
 import { CategoryCard } from "@/components/app/category-card";
 import { Shelf } from "@/components/app/shelf";
 import { EventCard } from "@/components/app/event-card";
 import { StreamArt } from "@/components/app/stream-art";
-import { SelectField } from "@/components/ui/select-field";
 import { Empty } from "@/components/app/empty";
-import { Pill, PillLink } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { PillTabs } from "@/components/ui/tabs";
-import { Badge, LiveBadge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api-client";
 import {
   CATEGORY_GROUPS,
@@ -47,17 +45,9 @@ type Tab = "categories" | "live" | "upcoming";
 type Sort = "trending" | "viewers" | "viewers_asc" | "recent";
 type View = "grid" | "lanes";
 
-const SORT_LABEL: Record<Sort, string> = {
-  trending: "Trending",
-  viewers: "Viewers, high to low",
-  viewers_asc: "Viewers, low to high",
-  recent: "Recently started",
-};
 
 const REFRESH_MS = 20_000;
 
-/** Stands in for "no category filter" inside the select. */
-const ALL = "all";
 
 function useSummaries() {
   const [categories, setCategories] = useState<CategorySummary[]>([]);
@@ -163,19 +153,19 @@ function Browse() {
   const summary = category ? categories.find((c) => c.category === category) : undefined;
 
   return (
-    <div className="min-h-screen p-4 md:p-6">
+    <div className="min-h-screen p-4 md:px-8 md:pt-6 md:pb-12">
       <div className="w-full">
         {category ? (
           <CategoryHeader category={category} summary={summary} onClear={() => setParams({ category: null, tag: null })} />
         ) : (
           <>
-            <h1 className="sr-only">Browse categories</h1>
+            <h1 className="mb-4 text-2xl leading-tight font-semibold text-foreground md:mb-6 md:text-[32px]">Browse</h1>
             {/* Phones: search lives here — Vivid has its seat in the top bar.
                 The pill opens the bar's own search row, typeahead and all. */}
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event("xtreme:open-search"))}
-              className="press mb-5 flex h-11 w-full items-center gap-2.5 rounded-full bg-tint/[0.06] px-4 text-left text-[15px] text-muted-foreground/80 shadow-[inset_0_0_0_1px_var(--hairline-color)] md:hidden"
+              className="hidden"
             >
               <MagnifyingGlass size={17} aria-hidden />
               Search streams, people, categories
@@ -185,12 +175,12 @@ function Browse() {
 
         {!category && (
           <PillTabs
-            className="mb-6 md:mb-8"
+            className="mb-6 w-full md:mb-8"
             label="Browse"
             items={[
-              { id: "categories" as const, label: "Categories", icon: SquaresFour },
-              { id: "live" as const, label: "Live channels", icon: Broadcast, tour: "browse-live" },
-              { id: "upcoming" as const, label: "Events", icon: Clock, tour: "browse-events" },
+              { id: "categories" as const, label: "Categories" },
+              { id: "live" as const, label: "Live channels", tour: "browse-live" },
+              { id: "upcoming" as const, label: "Events", tour: "browse-events" },
             ]}
             value={tab}
             onChange={(id) => setParams({ tab: id === "categories" ? null : id })}
@@ -211,7 +201,6 @@ function Browse() {
             sort={sort}
             view={view}
             tag={tag}
-            categories={categories}
             setParams={setParams}
           />
         )}
@@ -232,37 +221,32 @@ function CategoryHeader({
   summary?: CategorySummary;
   onClear: () => void;
 }) {
-  // A category is a place, not a filter: it gets a banner of its own art,
-  // the numbers that matter, and a way back — never a "clear filter" link.
+  // A category is a place, not a filter (the Figma handoff's category page):
+  // the way back above it, its own art, its name, and how many are live.
+  const live = summary?.live ?? 0;
   return (
-    <div className="relative mb-8 overflow-hidden rounded-sm">
-      <div className="absolute inset-0 scale-110 opacity-40 blur-3xl" aria-hidden>
-        <StreamArt src={summary?.cover ?? null} category={category} alt="" seed={category} size={{ w: 640, h: 360 }} />
-      </div>
-      <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/70 to-background/40" />
-      <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-
-      <div className="relative flex items-end gap-6 p-5 md:p-7">
-        <div className="relative aspect-[3/4] w-28 shrink-0 overflow-hidden rounded-sm shadow-popover ring-1 ring-tint/[0.1] sm:w-36">
+    <div className="mb-8">
+      <Link
+        href="/browse"
+        onClick={(e) => {
+          e.preventDefault();
+          onClear();
+        }}
+        className="mb-4 flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft size={20} />
+        Browse categories
+      </Link>
+      <div className="flex items-center gap-5 md:gap-6">
+        <div className="relative aspect-[3/4] w-[72px] shrink-0 overflow-hidden rounded-[8px] md:w-[120px] md:rounded-[12px]">
           <StreamArt src={summary?.cover ?? null} category={category} alt={category} seed={category} size={{ w: 480, h: 640 }} />
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground/70 uppercase">Category</p>
-          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-foreground md:text-4xl">{category}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {(summary?.live ?? 0) > 0 ? <LiveBadge size="md">{` · ${summary?.live}`}</LiveBadge> : <Badge variant="muted" size="md">Nobody live yet</Badge>}
-            <Badge variant="glass" size="md" icon={<Eye size={13} weight="bold" />}>
-              {formatNumber(summary?.viewers ?? 0)} watching
-            </Badge>
-          </div>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <PillLink href="/browse" size="sm" variant="glass" icon={<SquaresFour size={14} />}>
-              All categories
-            </PillLink>
-            <Pill size="sm" variant="ghost" icon={<X size={13} weight="bold" />} onClick={onClear}>
-              Close
-            </Pill>
-          </div>
+        <div className="min-w-0">
+          <h1 className="text-2xl leading-tight font-semibold text-foreground md:text-[32px]">{category}</h1>
+          <p className={cn("mt-2 flex items-center gap-2 text-sm font-medium md:text-base", live > 0 ? "text-foreground/90" : "text-muted-foreground")}>
+            <Broadcast size={20} className={live > 0 ? "text-chili-hi" : "text-subtle"} aria-hidden />
+            {live > 0 ? `${formatNumber(live)} live channel${live === 1 ? "" : "s"}` : "No live channels"}
+          </p>
         </div>
       </div>
     </div>
@@ -307,7 +291,7 @@ function CategoriesTab({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [pages, setPages] = useState(1);
-  const { ref, columns } = useGridColumns(150, 16);
+  const { ref, columns } = useGridColumns(240, 16);
 
   const group = CATEGORY_GROUPS.find((g) => g.label === vertical) ?? null;
 
@@ -351,7 +335,8 @@ function CategoriesTab({
 
   return (
     <div>
-      <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none md:mx-0 md:px-0">
+      {/* Figma 03/06 have no vertical chips; a vertical still opens from a link (?vertical=). */}
+      <div className="hidden">
         <button type="button" aria-pressed={!group} onClick={() => setParams({ vertical: null })} className={chip(!group)}>
           All categories
         </button>
@@ -362,9 +347,9 @@ function CategoriesTab({
         ))}
       </div>
 
-      <div ref={ref} data-tour="browse-categories" className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-7">
+      <div ref={ref} data-tour="browse-categories" className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:gap-x-4 md:gap-y-6 lg:grid-cols-4">
         {visible.map((c) => (
-          <CategoryCard key={c.category} category={c} />
+          <CategoryCard key={c.category} category={c} size="grid" />
         ))}
       </div>
 
@@ -386,7 +371,7 @@ function CategoriesTab({
           {loading ? (
             <RowSkeleton />
           ) : groupStreams.length > 0 ? (
-            <Shelf id="vertical-live" title="LIVE streams">
+            <Shelf id="vertical-live" title="Live now">
               {groupStreams.map((item, slot) => (
                 <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "browse", row: `vertical-${group.label}`, slot }} />
               ))}
@@ -407,114 +392,83 @@ function LiveTab({
   sort,
   view,
   tag,
-  categories,
   setParams,
 }: {
   category: string;
   sort: Sort;
   view: View;
   tag: string;
-  categories: CategorySummary[];
   setParams: (patch: Record<string, string | null>) => void;
 }) {
-  const { items, total, loading } = useStreams(
+  const { items, loading } = useStreams(
     { live: "true", category: category || undefined, sort, tag: tag || undefined, limit: "48" },
     view === "grid"
   );
 
-  // Tag chips come from what's actually live in this scope, most-used first.
-  const tags = useMemo(() => {
-    const counts = new Map<string, number>();
-    items.forEach((s) => s.tags.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1)));
-    const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t]) => t);
-    return tag && !top.includes(tag) ? [tag, ...top] : top;
-  }, [items, tag]);
+
+  const grid = (list: typeof items) => (
+    // Figma 03 Live channels / 04 Football: an even grid, four across on a computer, two on a phone.
+    <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4 md:gap-y-6 lg:grid-cols-4">
+      {list.map((item, slot) => (
+        <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "browse", row: category ? `category:${category}` : `${sort}:all`, slot }} />
+      ))}
+    </div>
+  );
 
   return (
-    <div>
-      {/* No filter pane. A category is the page you're on; sort and view
-          are one row of controls, and tags are chips under it. */}
-      <div className="min-w-0">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            {loading ? "Loading…" : (
-              <>
-                <span className="font-medium text-foreground/90 tabular-nums">{total}</span> live
-                {tag && <> tagged <span className="text-foreground/90">#{tag}</span></>}
-              </>
-            )}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            {!category && (
-              <SortSelect
-                // "" is reserved by the select for "nothing chosen", so the
-                // everything option travels as a word and converts at the edge.
-                value={category || ALL}
-                onChange={(v) => setParams({ category: v === ALL ? null : v, tag: null })}
-                options={[[ALL, "All categories"], ...categories.map((c) => [c.category, `${c.category} · ${c.live}`] as [string, string])]}
-              />
-            )}
-            <SortSelect
-              value={sort}
-              onChange={(v) => setParams({ sort: v === "trending" ? null : v })}
-              options={Object.entries(SORT_LABEL) as [Sort, string][]}
-            />
-            <PillTabs
-              size="sm"
-              label="View"
-              items={[
-                { id: "grid" as const, label: "Grid", icon: SquaresFour },
-                { id: "lanes" as const, label: "Hot · Rising · New", icon: Rows },
-              ]}
-              value={view}
-              onChange={(id) => setParams({ view: id === "grid" ? null : id })}
-            />
-          </div>
+    <div className="min-w-0">
+      {/* A category page (Figma 04): "Live now" with the sort pill on its right (computers only). */}
+      {category && (loading || items.length > 0) && (
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-wide text-xl leading-7 font-semibold text-foreground md:text-[22px]">Live now</h2>
+          <SortPill value={sort === "viewers" ? "viewers" : "trending"} onChange={(v) => setParams({ sort: v === "trending" ? null : v })} />
         </div>
-
-        {tags.length > 0 && (
-          <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none md:mx-0 md:px-0">
-            {tags.map((t) => (
-              <Pill
-                key={t}
-                size="sm"
-                variant={tag === t ? "soft" : "glass"}
-                tone={tag === t ? "red" : "neutral"}
-                aria-pressed={tag === t}
-                onClick={() => setParams({ tag: tag === t ? null : t })}
-                icon={<Tag size={13} weight={tag === t ? "fill" : "regular"} />}
-              >
-                {t}
-              </Pill>
-            ))}
-          </div>
-        )}
-
-        {view === "lanes" ? (
-          <Lanes category={category} tag={tag} />
-        ) : loading ? (
-          <RowSkeleton />
-        ) : items.length > 0 ? (
-          // Rows, never a stacked wall (owner, 2026-09-24): one sliding row
-          // per vertical, or a single row inside a category.
-          <div className="space-y-9">
-            {(category ? [{ label: "LIVE streams", items }] : byVertical(items)).map((row) => (
-              <Shelf key={row.label} id={`live-${row.label}`} title={row.label}>
-                {row.items.map((item, slot) => (
-                  <StreamCard
-                    key={item._id}
-                    stream={toCard(item)}
-                    impression={{ streamId: item._id, surface: "browse", row: category ? `category:${category}` : `${sort}:${row.label}`, slot }}
-                  />
-                ))}
-              </Shelf>
-            ))}
-          </div>
-        ) : (
-          <EmptyCategory category={category} categories={categories} tag={tag} onClearTag={() => setParams({ tag: null })} />
-        )}
-      </div>
+      )}
+      {tag && (
+        <div className="mb-4">
+          <Pill size="sm" variant="soft" tone="red" aria-pressed onClick={() => setParams({ tag: null })} icon={<Tag size={13} weight="fill" />}>
+            {tag}
+          </Pill>
+        </div>
+      )}
+      {view === "lanes" ? (
+        <Lanes category={category} tag={tag} />
+      ) : loading ? (
+        <RowSkeleton />
+      ) : items.length > 0 ? (
+        grid(items)
+      ) : (
+        <EmptyCategory category={category} tag={tag} onClearTag={() => setParams({ tag: null })} onBack={() => setParams({ category: null, tag: null })} />
+      )}
     </div>
+  );
+}
+
+const SORTS: { id: "trending" | "viewers"; label: string }[] = [
+  { id: "trending", label: "Recommended" },
+  { id: "viewers", label: "Most viewers" },
+];
+
+/** Figma's sort pill: 40px, round, the sort icon, the choice, a chevron — a native select under it does the choosing. */
+function SortPill({ value, onChange }: { value: "trending" | "viewers"; onChange: (v: "trending" | "viewers") => void }) {
+  return (
+    <label className="relative hidden h-10 shrink-0 items-center gap-2 rounded-full bg-surface-elevated px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover md:flex">
+      <FunnelSimple size={18} className="text-subtle" />
+      {SORTS.find((s) => s.id === value)?.label}
+      <CaretDown size={16} className="text-subtle" />
+      <select
+        aria-label="Sort live channels"
+        value={value}
+        onChange={(e) => onChange(e.target.value as "trending" | "viewers")}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        {SORTS.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -558,64 +512,28 @@ function RowSkeleton() {
   );
 }
 
-/** Live streams gathered under their vertical, busiest vertical first. */
-function byVertical(items: RowItem[]) {
-  const verticalOf = new Map<string, string>();
-  CATEGORY_GROUPS.forEach((g) => g.topics.forEach((t) => verticalOf.set(t, g.label)));
-  const rows = new Map<string, RowItem[]>();
-  items.forEach((it) => {
-    const label = verticalOf.get(it.category) ?? "More live";
-    rows.set(label, [...(rows.get(label) ?? []), it]);
-  });
-  return [...rows.entries()]
-    .map(([label, list]) => ({ label, items: list, viewers: list.reduce((n, it) => n + it.viewers, 0) }))
-    .sort((a, b) => b.viewers - a.viewers);
-}
 
 function EmptyCategory({
   category,
-  categories,
   tag,
   onClearTag,
+  onBack,
 }: {
   category: string;
-  categories: CategorySummary[];
   tag: string;
   onClearTag: () => void;
+  onBack: () => void;
 }) {
-  const group = CATEGORY_GROUPS.find((g) => g.topics.includes(category));
-  const related = categories
-    .filter((c) => c.category !== category && (!group || group.topics.includes(c.category)))
-    .slice(0, 6);
-  const fallback = related.length > 0 ? related : categories.filter((c) => c.category !== category).slice(0, 6);
-
+  // Figma "Football · No live channels": a quiet centred note and the way back.
   return (
-    <div className="py-6">
-      <Empty
-        className="rounded-sm border border-dashed border-tint/[0.1] py-12"
-        scene={tag ? "search" : "live"}
-        title={tag ? `Nobody live with #${tag}${category ? ` in ${category}` : ""}` : category ? `Nobody live in ${category} right now` : "Nobody live right now"}
-        body={
-          tag
-            ? "Try without the tag, or pick a related category."
-            : category
-              ? `An empty category is an open one — go live in ${category} and you have it to yourself.`
-              : "Live inventory changes by the hour — here's what's on nearby."
-        }
-        {...(tag ? { action: { label: "Clear tag", onClick: onClearTag } } : {})}
-      />
-      {fallback.length > 0 && (
-        <section className="mt-8">
-          <h3 className="mb-4 text-sm font-semibold tracking-tight text-foreground">
-            {related.length > 0 && group ? `More in ${group.label}` : "Live now elsewhere"}
-          </h3>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-4 gap-y-6">
-            {fallback.map((c) => (
-              <CategoryCard key={c.category} category={c} />
-            ))}
-          </div>
-        </section>
-      )}
+    <div className="flex flex-col items-center py-16 text-center">
+      <VideoCameraSlash size={32} className="text-subtle" />
+      <p className="mt-4 text-base font-semibold text-foreground">
+        {tag ? `No channels live with #${tag}${category ? ` in ${category}` : ""}` : category ? `No channels live in ${category} right now` : "No channels live right now"}
+      </p>
+      <Button variant="secondary" className="mt-6" onClick={tag ? onClearTag : onBack}>
+        {tag ? "Clear tag" : "Back to Browse"}
+      </Button>
     </div>
   );
 }
@@ -674,25 +592,3 @@ function UpcomingTab() {
 
 /* ------------------------------------------------------------------ */
 
-function SortSelect({
-  value,
-  onChange,
-  options,
-  full = false,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  options: [string, string][];
-  full?: boolean;
-}) {
-  return (
-    <SelectField
-      size="sm"
-      full={full}
-      className={full ? undefined : "shrink-0"}
-      value={value}
-      onChange={onChange}
-      options={options.map(([v, label]) => ({ value: v, label }))}
-    />
-  );
-}

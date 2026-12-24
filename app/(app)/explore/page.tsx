@@ -7,7 +7,6 @@ import { useTheme } from "@/lib/theme";
 import { Empty } from "@/components/app/empty";
 import { SelectField } from "@/components/ui/select-field";
 import { StreamCard } from "@/components/app/stream-card";
-import { EventCard } from "@/components/app/event-card";
 import { CategoryCard } from "@/components/app/category-card";
 import { ChannelCard } from "@/components/app/channel-card";
 import { Shelf, LiveDot } from "@/components/app/shelf";
@@ -50,6 +49,8 @@ type ResultTab = "all" | "channels" | "live" | "categories";
 type ResultView = "grid" | "list";
 
 const REFRESH_MS = 30_000;
+/** A room under this many viewers counts as small (Home's "Small rooms to discover"). */
+const SMALL_ROOM = 150;
 const VIEWER_REFRESH_MS = 15_000;
 
 interface APIStream {
@@ -359,7 +360,7 @@ export default function ExplorePage() {
   );
 
   return (
-    <div className="min-h-screen p-4 md:p-6">
+    <div className="min-h-screen p-4 md:px-8 md:pt-6 md:pb-12">
       <div className="w-full">
         {/* Header + toolbar on one line; stacks on small screens */}
         <div className={cn("mb-6 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between", !filtered && "hidden")}>
@@ -400,17 +401,20 @@ export default function ExplorePage() {
             "I wanted them above"): on Home they sit over the stage. */}
         {/* Sticky under the app's header (owner, 2026-09-28), whose height moves
             on phones as the live rings tuck away, so it's measured, not guessed. */}
-        {chipRow && (
+        {/* Figma's Home has no chips at any width: they lead a search or a picked category only. */}
+        {chipRow && filtered && (
           <div
             style={{ top: chromeH }}
-            className={cn("sticky z-20 -mx-4 bg-background px-4 py-2 md:-mx-6 md:px-6", filtered ? "mb-6" : "mb-3")}
+            className={cn(
+              "sticky z-20 -mx-4 mb-6 bg-background px-4 py-2 md:-mx-8 md:px-8"
+            )}
           >
             {chipRow}
           </div>
         )}
 
         {!filtered ? (
-          <RowsHome home={home} loading={homeLoading} />
+          <RowsHome home={home} loading={homeLoading} categories={liveCategories} />
         ) : (
           <FilteredResults
             search={search}
@@ -432,8 +436,38 @@ export default function ExplorePage() {
 
 /* ------------------------------------------------------------------ */
 
-function RowsHome({ home, loading }: { home: HomePage | null; loading: boolean }) {
+function RowsHome({ home, loading, categories }: { home: HomePage | null; loading: boolean; categories: CategorySummary[] }) {
   const feed = useMemo(() => (home ? buildFeed(home) : null), [home]);
+  // Figma "Isolated feed failures": a room that ended since the last refresh stays in its slot once more,
+  // marked "Just ended", instead of vanishing from under the viewer's cursor.
+  const lastTopRef = useRef<RowItem[]>([]);
+  const [justEnded, setJustEnded] = useState<{ item: RowItem; slot: number; until: number }[]>([]);
+  useEffect(() => {
+    if (!feed) return;
+    const liveIds = new Set([...feed.top, ...feed.small, ...feed.following].map((it) => it._id));
+    const now = Date.now();
+    setJustEnded((held) => [
+      // Already marked: kept for one refresh's length, unless it came back on air.
+      ...held.filter((e) => e.until > now && !liveIds.has(e.item._id)),
+      ...lastTopRef.current.flatMap((item, slot) =>
+        liveIds.has(item._id) || held.some((e) => e.item._id === item._id) ? [] : [{ item: { ...item, isLive: false }, slot, until: now + REFRESH_MS }]
+      ),
+    ]);
+    lastTopRef.current = feed.top;
+  }, [feed]);
+  // Let the last one go when its time is up, even if nothing else refreshes.
+  useEffect(() => {
+    if (justEnded.length === 0) return;
+    const next = Math.min(...justEnded.map((e) => e.until)) - Date.now();
+    const t = setTimeout(() => setJustEnded((held) => held.filter((e) => e.until > Date.now())), Math.max(0, next) + 50);
+    return () => clearTimeout(t);
+  }, [justEnded]);
+  const liveNow = useMemo(() => {
+    if (!feed) return [];
+    const rows: { item: RowItem; ended: boolean }[] = feed.top.map((item) => ({ item, ended: false }));
+    for (const e of justEnded) rows.splice(Math.min(e.slot, rows.length), 0, { item: e.item, ended: true });
+    return rows.slice(0, Math.max(feed.top.length, 1));
+  }, [feed, justEnded]);
 
   if (loading || !home || !feed) {
     return (
@@ -456,25 +490,15 @@ function RowsHome({ home, loading }: { home: HomePage | null; loading: boolean }
   // A quiet hour is not an empty page: the stage still carries what's
   // booked and the house promos, so only the feed goes missing.
   const nothingLive = home.rows.length === 0;
+  // The categories with someone live, most rooms first.
+  const browseable = categories.filter((c) => c.live > 0).sort((a, b) => b.live - a.live || b.viewers - a.viewers);
 
-  const eventsShelf =
-    feed.events.length > 0 ? (
-      <Shelf id="events" title="Events" size="large" peek>
-        {feed.events.map((item, slot) => (
-          <EventCard key={item._id} item={item} impression={{ streamId: item._id, surface: "home", row: "events", slot }} />
-        ))}
-      </Shelf>
-    ) : null;
 
   return (
-    <div className="space-y-7 md:space-y-10">
-      {/* Phones open on the live rings (the shell puts them under the top
-          bar — components/app/live-rings.tsx), then the chips and the feed —
-          no hero under 768 (owner, 2026-09-07). The stage is desktop-only;
-          the Wolf race lives on the rail. */}
-      <div className="hidden md:block">
-        <HomeStage leads={home.leads} rows={home.rows} />
-      </div>
+    <div className="space-y-7 md:space-y-8">
+      {/* The stage on every width: Figma's touch Home opens on it too (its
+          compact form, under 768). The Wolf race lives on the rail. */}
+      <HomeStage leads={home.leads} rows={home.rows} />
 
       {/* Battles, live and booked, on every width: a tap opens the clash
           (a window on computers, a sheet on phones). Renders nothing when
@@ -495,28 +519,46 @@ function RowsHome({ home, loading }: { home: HomePage | null; loading: boolean }
       )}
 
       {feed.following.length > 0 && (
-        <Shelf id="followed-live" title="Following" size="large">
+        // Computers keep follows in the rail, as Figma does; phones have no rail.
+        <Shelf id="followed-live" title="Following" size="large" className="md:hidden">
           {feed.following.map((item, slot) => (
             <StreamCard key={item._id} stream={toCard(item)} variant="large" impression={{ streamId: item._id, surface: "home", row: "followed-live", slot }} />
           ))}
         </Shelf>
       )}
 
-      {/* The feed, under category headers — two rows deep on desktop —
-          with the events slotted in after the second section (owner:
-          "events should appear in between feeds"), or at the end when
-          there's less than that. */}
-      {feed.sections.map((sec, i) => (
-        <Fragment key={sec.label}>
-          <Shelf id={`cat-${sec.label}`} title={sec.label} rows={2}>
-            {sec.items.map((item, slot) => (
-              <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: `cat-${sec.label}`, slot }} />
-            ))}
-          </Shelf>
-          {i === Math.min(1, feed.sections.length - 1) && eventsShelf}
-        </Fragment>
-      ))}
-      {feed.sections.length === 0 && eventsShelf}
+      {/* Then the Figma handoff's Home: the busiest rooms, the categories as
+          box art, and the small rooms that deserve a first viewer, with the
+          events after them. */}
+      {liveNow.length > 0 && (
+        <Shelf id="live-now" title="Live now" phoneGrid={2} more={{ label: "All live", href: "/browse?tab=live" }}>
+          {liveNow.map(({ item, ended }, slot) => (
+            <StreamCard
+              key={item._id}
+              stream={toCard(item)}
+              justEnded={ended}
+              impression={ended ? null : { streamId: item._id, surface: "home", row: "live-now", slot }}
+            />
+          ))}
+        </Shelf>
+      )}
+
+      {browseable.length > 0 && (
+        <Shelf id="categories" title="Browse categories" size="compact" more={{ label: "All categories", href: "/browse" }}>
+          {browseable.map((c) => (
+            <CategoryCard key={c.category} category={c} />
+          ))}
+        </Shelf>
+      )}
+
+      {feed.small.length > 0 && (
+        <Shelf id="small-rooms" title="Small rooms to discover" phoneGrid={4}>
+          {feed.small.map((item, slot) => (
+            <StreamCard key={item._id} stream={toCard(item)} impression={{ streamId: item._id, surface: "home", row: "small-rooms", slot }} />
+          ))}
+        </Shelf>
+      )}
+
     </div>
   );
 }
@@ -573,7 +615,18 @@ function buildFeed(home: HomePage) {
     .filter((it) => it.scheduledStartAt && once(it))
     .sort((a, b) => Date.parse(a.scheduledStartAt!) - Date.parse(b.scheduledStartAt!));
 
-  return { following, sections, events };
+  // Live now: every other live room, busiest first. Small rooms: the
+  // quietest of them (under SMALL_ROOM viewers), quietest first, when the
+  // night has more than a screenful, so the same rooms don't show twice.
+  const live = sections.flatMap((sec) => sec.items).sort((a, b) => b.viewers - a.viewers);
+  const TOP = 8;
+  const top = live.slice(0, TOP);
+  const small = live
+    .slice(TOP)
+    .filter((it) => it.viewers < SMALL_ROOM)
+    .sort((a, b) => a.viewers - b.viewers);
+
+  return { following, sections, events, top, small };
 }
 
 /* ------------------------------------------------------------------ */

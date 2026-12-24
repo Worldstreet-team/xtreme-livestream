@@ -42,8 +42,8 @@ html[data-xt-intro="trim"] {
 
 /* night: the landing's own ground and ink (it is always dark, DARK_PAGES) */
 .xti[data-ground="night"] {
-  --xi-ground: #0b0708;
-  --xi-ink: #f6f1ee;
+  --xi-ground: var(--night-canvas);
+  --xi-ink: var(--night-ink);
   --xi-chili: #e3122a;
   --xi-ember: #f85810;
   --xi-hill: #1a1213;

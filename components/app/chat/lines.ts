@@ -5,6 +5,12 @@
  * JSX.
  */
 
+import { stickerOf } from "@/lib/stickers";
+
+/** A sticker run holds at most this many, and breaks after this long a pause. */
+const STICKER_RUN_MAX = 8;
+const STICKER_RUN_GAP_MS = 20_000;
+
 export type ChatPlatform = "xstream" | "socials" | "worldspace";
 
 /** A message as it arrives — from history, the room, or our own send. */
@@ -60,7 +66,15 @@ export function readFan(raw: unknown): FanStanding | undefined {
 
 /** One thing in the chat, ready to draw. */
 export type ChatLine =
-  | { kind: "chat"; id: string; msg: ChatMsg }
+  | {
+      kind: "chat";
+      id: string;
+      msg: ChatMsg;
+      /** A run of stickers from one person (lib/stickers.ts), drawn as one line of art. */
+      stickers?: string[];
+      /** When the run's newest sticker came, so a pause starts a new line. */
+      lastAt?: number;
+    }
   | { kind: "gift"; id: string; msg: ChatMsg; count: number; total: number; ids: string[] }
   | { kind: "drops"; id: string; catches: ChatMsg[] }
   | { kind: "stage"; id: string; msg: ChatMsg };
@@ -90,7 +104,8 @@ export function giftAmount(msg: ChatMsg) {
  * and its history used to be a wall of "+50 pts". A gift sent again and
  * again — same sender, same gift, same amount, nothing in between — folds
  * into a combo (×N), the way a tap-happy gifter reads in a real room. Each
- * run keeps its first message's id as its key, so it grows in place.
+ * run keeps its first message's id as its key, so it grows in place. Stickers sent back to back by one person,
+ * nothing in between and no long pause, read as one line ("Jay 🐱🐱🐱"), as Figma draws them.
  */
 export function foldLines(list: ChatMsg[]): ChatLine[] {
   const lines: ChatLine[] = [];
@@ -127,6 +142,22 @@ export function foldLines(list: ChatMsg[]): ChatLine[] {
     }
     if (msg.type === "stage") {
       lines.push({ kind: "stage", id: msg.id, msg });
+      continue;
+    }
+    const sticker = stickerOf(msg);
+    if (sticker) {
+      const run =
+        last?.kind === "chat" &&
+        last.stickers &&
+        last.msg.username === msg.username &&
+        last.stickers.length < STICKER_RUN_MAX &&
+        msg.at - (last.lastAt ?? last.msg.at) < STICKER_RUN_GAP_MS;
+      if (run) {
+        last.stickers!.push(sticker);
+        last.lastAt = msg.at;
+      } else {
+        lines.push({ kind: "chat", id: msg.id, msg, stickers: [sticker], lastAt: msg.at });
+      }
       continue;
     }
     lines.push({ kind: "chat", id: msg.id, msg });

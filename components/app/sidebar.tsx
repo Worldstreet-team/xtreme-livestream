@@ -1,6 +1,7 @@
 "use client";
 
-import { SIGN_IN_URL } from "@/lib/auth-urls";
+import { CreatorNav } from "@/components/app/creator/creator-nav";
+import { HUB_ORIGIN, SIGN_IN_URL } from "@/lib/auth-urls";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -16,15 +17,15 @@ import {
   SignIn,
   DotsThree,
   Wallet,
-  SidebarSimple,
   SealCheck,
   House,
   CaretDown,
   ArrowClockwise,
   ChatCircleDots,
   ArrowUpRight,
+  ArrowRight,
 } from "@/components/icons";
-import { PlatformSwitcher } from "@/ws/nav/platform-switcher";
+import { PlatformLogo, PlatformSwitcher } from "@/ws/nav/platform-switcher";
 import { Tip } from "@/components/ui/tip";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -54,18 +55,15 @@ import {
 /**
  * App shell and the rail.
  *
- * The rail follows the grammar the socials rework settled on — a 264px
- * column, big 16px labels with 22px glyphs that go solid when active,
- * uppercase eyebrow labels between sections — in Afterglow's finish (the
- * owner's calls, 2026-09-23): three groups — Discover, Create, You — so
- * every key page is one click away; the page you're on is set bold with an
- * Ember dot while the rest sit faint; only the channels *you* follow show
- * here when they're live (the home already shows what's live, so the rail
- * doesn't repeat it); the rest of WorldStreet waits behind one row; and
- * the account at the foot is a card with your points and wallet on it.
+ * The rail is the shared Xstream sidebar (Figma NAVIGATION, "Xstream / Web Sidebar"; Dec 2026): the platform
+ * switcher is the title with the collapse control beside it, Go live leads as a full-width scarlet button, then the
+ * places to go in 44px rows (the page you're on is a charcoal row with a white label and a filled glyph), then "Your
+ * Xstream" when signed in. The foot holds Xstream settings and the way back to the Hub, then the Wolf race and the
+ * account card (still the one place to log out on desktop). Xstream keeps rows the shared design leaves out
+ * (Browse, Live feed, Messages, Wallet, Rewards) so no page loses its way in.
  *
  * It collapses to a 72px icon rail — by choice on wide screens, always
- * between 768 and 1024px where a 264px column would leave the page too
+ * between 768 and 1024px where a 240px column would leave the page too
  * little room (the tablet band was the shell's broken breakpoint) — and
  * disappears entirely on /welcome, which is a moment rather than a page.
  *
@@ -74,7 +72,7 @@ import {
  */
 
 const noop = () => {};
-const RAIL_OPEN = "16.5rem";
+const RAIL_OPEN = "15rem";
 const RAIL_COLLAPSED = "4.5rem";
 const COLLAPSE_KEY = "xtreme-rail-collapsed";
 const CHROMELESS = ["/welcome"];
@@ -90,7 +88,14 @@ const PHONE_CHROMELESS = [
   // back, and a tab bar under the composer would sit under the keyboard.
   "/messages/",
 ];
-const NO_RAIL = ["/stream/", "/feed", "/studio", "/produce/", "/camera/", "/dashboard", "/settings", "/wallet", "/messages"];
+/**
+ * The creator area (Figma 09/10): the Studio, the Control Room (/studio?view=control) and the creator tools have
+ * their own bar (components/app/creator/creator-nav.tsx) in place of the app's rail and top bar. The tree keeps its
+ * shape either way, so the studio, mounted beside every page, never restarts on the way in or out.
+ */
+const CREATOR = ["/studio", "/creator"];
+const isCreator = (pathname: string) => CREATOR.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+const NO_RAIL = ["/creator", "/stream/", "/feed", "/studio", "/produce/", "/camera/", "/dashboard", "/settings", "/wallet", "/messages"];
 
 /** True from the `lg` breakpoint up; false for the server paint. */
 function useMinWidth(px: number) {
@@ -145,6 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (CHROMELESS.includes(pathname) || viewerFrame) {
     return <div className="min-h-screen bg-background">{children}</div>;
   }
+  const creator = isCreator(pathname);
   const phoneChromeless = PHONE_CHROMELESS.some((p) => pathname.startsWith(p));
   // Tablets get the icon rail whether or not you asked for it — and so does
   // the studio below 1280px, where every pixel belongs to the stage.
@@ -152,20 +158,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <Sidebar collapsed={narrow} onToggle={wide ? toggle : undefined} />
+      {creator ? null : <Sidebar collapsed={narrow} />}
       <main
         data-app-main
         className={cn(
           "flex min-h-screen flex-col transition-[margin] duration-300 md:ml-[var(--rail-w)] md:pb-0",
           phoneChromeless ? "pb-0" : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
         )}
-        style={{ "--rail-w": narrow ? RAIL_COLLAPSED : RAIL_OPEN } as React.CSSProperties}
+        style={{ "--rail-w": creator ? "0px" : narrow ? RAIL_COLLAPSED : RAIL_OPEN } as React.CSSProperties}
       >
         {/* The wrapper carries the stickiness: a sticky child can't outlive a
             parent exactly its own height, so the bar scrolled away. */}
-        <div data-app-chrome className={cn("sticky top-0 z-30", phoneChromeless && "hidden md:block")}>
-          <TopBar onMenu={() => setMobileOpen(true)} />
-          {/* Desktop: the rails and the bar are one card-coloured frame with no
+        {/* The creator bar stays up while live (it carries the way to the Control Room), so it isn't app chrome. */}
+        <div data-app-chrome={creator ? undefined : ""} className={cn("sticky top-0 z-30", phoneChromeless && "hidden md:block")}>
+          {creator ? <CreatorNav /> : <>
+          {/* The rail's collapse control rides at the start of the bar; absent where the width is forced (tablets). */}
+          <TopBar onMenu={() => setMobileOpen(true)} rail={wide ? { collapsed, onToggle: toggle } : undefined} />
+          {/* Desktop: the rails and the bar are one navigation-coloured frame with no
               borders, and the page sits inside it with curved corners where it
               meets them (owner, 2026-09-28). The corners ride with the bar, so
               the page's content is cut by the curve as it scrolls under. */}
@@ -173,6 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!NO_RAIL.some((p) => pathname.startsWith(p)) && <FrameCorner side="right" />}
           {/* Phones, on Home, Browse and Messages: who's live, under the bar. */}
           <LiveRingsBar />
+          </>}
         </div>
         <div className="flex min-h-0 flex-1 items-start">
           {/* The page panel: rows that reach its edges are cut here, by the rails. */}
@@ -188,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!NO_RAIL.some((p) => pathname.startsWith(p)) && <RightRail />}
         </div>
       </main>
-      {!phoneChromeless && (
+      {!phoneChromeless && !creator && (
         <>
           <MobileTabBar />
           <PhoneDrawer open={mobileOpen} onOpenChange={setMobileOpen} />
@@ -204,7 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * One of the page's two top corners on desktop: a card-coloured square with
+ * One of the page's two top corners on desktop: a navigation-coloured square with
  * a quarter circle cut out, sitting just under the bar against a rail. The
  * right one only exists where the right rail does (2xl, browsing pages).
  */
@@ -217,7 +227,7 @@ function FrameCorner({ side }: { side: "left" | "right" }) {
       style={{
         width: r,
         height: r,
-        background: `radial-gradient(circle at ${side === "left" ? "100%" : "0"} 100%, transparent ${r - 0.5}px, var(--surface) ${r}px)`,
+        background: `radial-gradient(circle at ${side === "left" ? "100%" : "0"} 100%, transparent ${r - 0.5}px, var(--sidebar) ${r}px)`,
       }}
     />
   );
@@ -253,33 +263,25 @@ const CREATE_NAV: NavItem[] = [
   { label: "Your channel", href: "/dashboard", icon: ChartDonut, public: false },
 ];
 
-/** Yours — signed in only. Notifications live on the top bar's bell. */
-function youNav(): NavItem[] {
-  return [
-    { label: "Wallet", href: "/wallet", icon: Wallet, public: false },
-    { label: "Rewards", href: "/rewards", icon: Diamond, public: false },
-    { label: "Settings", href: "/settings", icon: Faders, public: false },
-  ];
-}
+/** "Your Xstream" (the shared Xstream sidebar, Figma NAVIGATION): signed in only. Notifications live on the top
+ *  bar's bell; Settings sits at the foot of the rail, as in the shared design. */
+const YOURS_NAV: NavItem[] = [
+  { label: "Wallet", href: "/wallet", icon: Wallet, public: false },
+  { label: "Rewards", href: "/rewards", icon: Diamond, public: false },
+];
+const SETTINGS_ITEM: NavItem = { label: "Xstream settings", href: "/settings", icon: Faders, public: false };
 
-/** Section eyebrow — the small uppercase label between groups. */
+/** Section label between groups, in sentence case (the shared sidebar's "Your Xstream"). */
 function Eyebrow({ children, collapsed }: { children: React.ReactNode; collapsed: boolean }) {
-  if (collapsed) return <div className="mx-auto my-3 h-px w-6 bg-tint/[0.08]" />;
+  if (collapsed) return <div className="mx-auto my-3 h-px w-6 bg-control" />;
   return (
-    <p className="px-3.5 pt-5 pb-1.5 text-[11px] font-semibold tracking-[0.14em] text-muted-foreground/70 uppercase select-none">
+    <p className="px-3 pt-5 pb-2 text-[13px] font-medium text-muted-foreground select-none">
       {children}
     </p>
   );
 }
 
-export function Sidebar({
-  collapsed = false,
-  onToggle,
-}: {
-  collapsed?: boolean;
-  /** Absent when the width is forced (tablets) — no toggle to show then. */
-  onToggle?: () => void;
-}) {
+export function Sidebar({ collapsed = false }: { collapsed?: boolean }) {
   const pathname = usePathname();
   const { user, isLoading, logout } = useAuth();
 
@@ -326,11 +328,11 @@ export function Sidebar({
         aria-current={active ? "page" : undefined}
         style={{ animationDelay: `${offset + index * 30}ms` }}
         className={cn(
-          "animate-rise group relative flex items-center gap-3 rounded-control py-2 transition-colors",
-          narrow ? "justify-center px-0 py-2.5" : "px-3.5",
-          // The page you're on is set bold and bright with its Ember dot;
-          // everything else sits faint until you reach for it.
-          active ? "font-bold text-foreground" : "font-medium text-foreground/60 hover:text-foreground/90"
+          "animate-rise group relative flex h-11 shrink-0 items-center gap-3 rounded-control transition-colors",
+          narrow ? "justify-center px-0" : "px-3",
+          // The shared sidebar: the page you're on is a charcoal row with a white label and a filled icon; the rest
+          // sit in secondary ink and take a quiet fill when you reach for them.
+          active ? "bg-control font-semibold text-foreground" : "font-medium text-subtle hover:bg-surface hover:text-foreground"
         )}
       >
         <span className="relative shrink-0">
@@ -348,7 +350,7 @@ export function Sidebar({
             </span>
           )}
         </span>
-        {!narrow && <span className="text-[16px] tracking-[-0.005em]">{item.label}</span>}
+        {!narrow && <span className="truncate text-[15px]">{item.label}</span>}
         {count > 0 && !narrow && (
           <span
             ref={unreadBadge}
@@ -357,68 +359,45 @@ export function Sidebar({
             <UnreadNumber count={count} />
           </span>
         )}
-        {active && !narrow && (
-          <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full bg-ember", count > 0 ? "ml-2" : "ml-auto")} />
-        )}
-        {active && narrow && (
-          // On the icon rail the dot sits under the glyph, as on the phone's tab bar.
-          <span aria-hidden className="absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-ember" />
-        )}
       </Link>
       </Tip>
     );
   };
 
   const mainItems = user ? MAIN_NAV : MAIN_NAV.filter((l) => l.public);
-  const createItems = user ? CREATE_NAV : CREATE_NAV.filter((l) => l.public);
+  const yourItems = user ? [...CREATE_NAV, ...YOURS_NAV] : [];
 
   return (
     <>
       <aside
         data-app-chrome
         style={{ width: narrow ? RAIL_COLLAPSED : RAIL_OPEN }}
-        className="fixed inset-y-0 left-0 z-50 hidden flex-col bg-surface transition-[width] duration-300 md:flex"
+        className="fixed inset-y-0 left-0 z-50 hidden flex-col bg-sidebar transition-[width] duration-300 md:flex"
       >
         {/* Brand, with the collapse control beside it — up top, where the
             rail's own controls belong (owner, 2026-09-23). */}
-        <div className={cn("animate-rise flex h-16 shrink-0 items-center", narrow ? "flex-col justify-center gap-0.5 pt-1" : "justify-end pr-3 pl-5")}>
-          {/* The switcher below is the logo and the name (Owen, 7 Dec: the logo is the switcher), so no second mark here. */}
-          {onToggle && (
-            <Tip label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} side="right">
-            <button
-              type="button"
-              onClick={onToggle}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-pressed={collapsed}
-              className="press flex size-9 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-tint/[0.05] hover:text-foreground"
-            >
-              {/* Rail on the left, like ours — Solar draws it on the right. */}
-              <SidebarSimple size={20} mirrored />
-            </button>
-            </Tip>
-          )}
+        {/* The head: the switcher is the title (Owen, 7 Dec: the logo is the switcher), at the rail's full width so
+            the name never truncates. The collapse control sits at the start of the top bar beside it. */}
+        <div className={cn("animate-rise shrink-0 pt-3 pb-2", narrow ? "px-2" : "px-4")}>
+          <PlatformSwitcher current="xtream" variant="rail" collapsed={narrow} />
         </div>
 
-        <div className={cn("flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-3 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10", narrow ? "px-2" : "px-3")}>
-          <div className="mb-3">
-            <PlatformSwitcher current="xtream" variant="rail" collapsed={narrow} />
+        <div className={cn("flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-3 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10", narrow ? "px-2" : "px-4")}>
+          {/* The primary action leads, full width in the brand (the shared sidebar). Open to everyone, so a visitor
+              sees they could; it offers Start now or Schedule live. */}
+          <div data-tour="go-live" className={cn("animate-rise", narrow ? "py-1" : "pt-1 pb-3")} style={{ animationDelay: "40ms" }}>
+            <GoLiveRailButton collapsed={narrow} />
           </div>
           {/* Your broadcast, while you browse — or, after a reload, the
               stream waiting for you to pick it back up. */}
           <LiveSessionCard collapsed={narrow} />
-          <nav className="flex flex-col gap-px" aria-label="Main">
+          <nav className="flex flex-col gap-0.5" aria-label="Main">
             {mainItems.map((item, i) => renderItem(item, i, 60))}
 
-            <Eyebrow collapsed={narrow}>Create</Eyebrow>
-            <div data-tour="go-live" className={cn("animate-rise", narrow ? "py-1" : "px-0.5 pt-0.5 pb-1.5")} style={{ animationDelay: "170ms" }}>
-              <GoLiveRailButton collapsed={narrow} />
-            </div>
-            {createItems.map((item, i) => renderItem(item, i, 180))}
-
-            {user && (
+            {yourItems.length > 0 && (
               <>
-                <Eyebrow collapsed={narrow}>You</Eyebrow>
-                {youNav().map((item, i) => renderItem(item, i, 260))}
+                <Eyebrow collapsed={narrow}>Your Xstream</Eyebrow>
+                {yourItems.map((item, i) => renderItem(item, i, 220))}
               </>
             )}
           </nav>
@@ -439,9 +418,33 @@ export function Sidebar({
           )}
         </div>
 
-        {/* The foot: the Wolf race, then the account — pinned, never scrolled
-            out of view under the list. */}
-        <div className={cn("shrink-0", narrow ? "px-2 pt-1" : "px-3 pt-1")}>
+        {/* The foot, pinned, never scrolled out of view under the list: Settings and the way back to the Hub (the
+            shared sidebar), then the Wolf race and the account. */}
+        <div className={cn("flex shrink-0 flex-col gap-1 pt-1", narrow ? "px-2" : "px-4")}>
+          {user && renderItem(SETTINGS_ITEM, 0, 300)}
+          <Tip label="WorldStreet: back to the Hub" side="right" disabled={!narrow}>
+            <a
+              href={HUB_ORIGIN}
+              aria-label={narrow ? "WorldStreet: back to the Hub" : undefined}
+              className={cn(
+                "group/hub flex items-center gap-3 rounded-control transition-colors hover:bg-surface",
+                narrow ? "justify-center py-2" : "bg-surface p-2",
+              )}
+            >
+              <PlatformLogo id="worldstreet" size={narrow ? 32 : 36} className="shrink-0" />
+              {!narrow && (
+                <>
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className="truncate text-[14.5px] font-semibold text-foreground">WorldStreet</span>
+                    <span className="truncate text-[12.5px] text-muted-foreground">Back to the Hub</span>
+                  </span>
+                  <ArrowRight size={16} className="shrink-0 text-muted-foreground transition-colors group-hover/hub:text-foreground" aria-hidden />
+                </>
+              )}
+            </a>
+          </Tip>
+        </div>
+        <div className={cn("shrink-0", narrow ? "px-2 pt-1" : "px-4 pt-1")}>
           {/* The Wolf of WorldStreet race, at the foot of the rail (owner,
               2026-09-24) — the one place foil is allowed: the pelt. */}
           <Tip label="Wolf of WorldStreet: the most-backed creator wears the pelt" side="right" disabled={!narrow}>
@@ -470,7 +473,7 @@ export function Sidebar({
           </a>
           </Tip>
         </div>
-        <div className={cn("shrink-0", narrow ? "p-2" : "p-3")} ref={userRef}>
+        <div className={cn("shrink-0", narrow ? "p-2" : "px-4 py-3")} ref={userRef}>
           {user ? (
             <>
               {menuOpen && menuAnchor && (

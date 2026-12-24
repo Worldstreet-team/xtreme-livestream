@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
 import { apiFetch } from "@/lib/api-client";
 import { useDataMode } from "@/lib/data-mode";
+import { ImageSquare } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,6 +27,7 @@ export function LivePreview({
   className,
   enabled = true,
   fallbackSrc,
+  stillLabel = false,
 }: {
   streamId: string;
   /** Rendered until the first frame arrives, and if the connection fails. */
@@ -38,11 +40,14 @@ export function LivePreview({
    * reconnects. A real track always takes over the moment it arrives.
    */
   fallbackSrc?: string | null;
+  /** Figma "Still image": say so when the room can't be played here and the poster is all there is. */
+  stillLabel?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fallbackRef = useRef<HTMLVideoElement>(null);
   const [showing, setShowing] = useState(false);
   const [fallbackPlaying, setFallbackPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
   const saving = useDataMode() === "saver";
 
   // The clip plays until a live track shows up, then it stops so two
@@ -99,6 +104,7 @@ export function LivePreview({
         await room.connect(res.data.livekitUrl, res.data.token);
       } catch {
         // Poster stays; a preview that fails is just a thumbnail.
+        if (!cancelled) setFailed(true);
       }
     }
 
@@ -119,6 +125,12 @@ export function LivePreview({
       <div className={cn("absolute inset-0 transition-opacity duration-500", showing || fallbackPlaying ? "opacity-0" : "opacity-100")}>
         {poster}
       </div>
+      {stillLabel && (failed || saving) && !showing && !fallbackPlaying && (
+        <span className="pointer-events-none absolute bottom-4 left-4 z-10 inline-flex h-7 items-center gap-1.5 rounded-full bg-black/55 px-2.5 text-xs font-medium text-white backdrop-blur-sm">
+          <ImageSquare size={14} aria-hidden />
+          Still image
+        </span>
+      )}
       {fallbackSrc && !saving && (
         <video
           ref={fallbackRef}

@@ -1,5 +1,6 @@
 "use client";
 
+import { StickerRun } from "@/components/app/chat/sticker-art";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Clock, Crown, HandWaving, Heart, ShieldStar, UsersThree } from "@/components/icons";
@@ -137,10 +138,13 @@ export function MessageLine({
   tools,
   onTap,
   onStream = false,
+  stickers,
 }: {
   msg: ChatMsg;
   skin: ChatSkin;
   badges: ReactNode;
+  /** A run of stickers (lib/stickers.ts): drawn as art in place of the text. */
+  stickers?: string[];
   /** The line mentions you. */
   highlight?: boolean;
   /** The host's tools for this line, if any. */
@@ -163,7 +167,7 @@ export function MessageLine({
         <p className="min-w-0 text-[13.5px] leading-snug break-words text-white">
           {badges}
           <span className="mr-1.5 font-semibold text-white/70">{msg.username}</span>
-          <span className={cn(reaction && "text-[18px] leading-none")}>{msg.content}</span>
+          {stickers ? <StickerRun ids={stickers} size={22} /> : <span className={cn(reaction && "text-[18px] leading-none")}>{msg.content}</span>}
           {onStream && <OnStream skin={skin} />}
           {waiting}
         </p>
@@ -181,13 +185,16 @@ export function MessageLine({
         msg.pending && "opacity-60"
       )}
     >
-      <UserAvatar src={msg.avatar} name={msg.username} size={20} className="mt-[2px] size-5 shrink-0" />
-      <p className="min-w-0 flex-1 text-[13px] leading-[1.45] break-words text-foreground/90">
+      {/* Figma "Message": the time, then the name and the words at 14/20. */}
+      <span className="w-[34px] shrink-0 text-[12px] leading-5 text-muted-foreground tabular-nums">
+        {Number.isFinite(msg.at) ? time(msg.at) : ""}
+      </span>
+      <p className="min-w-0 flex-1 text-[14px] leading-5 break-words text-foreground">
         {badges}
-        <span className="mr-1.5 font-semibold" style={{ color: nameColor(msg.username) }}>
+        <span className="mr-2 font-semibold" style={{ color: nameColor(msg.username) }}>
           {msg.username}
         </span>
-        <span className={cn(reaction && "text-[18px] leading-none")}>{msg.content}</span>
+        {stickers ? <StickerRun ids={stickers} size={24} /> : <span className={cn(reaction && "text-[18px] leading-none")}>{msg.content}</span>}
         {onStream && <OnStream skin={skin} />}
         {waiting}
       </p>

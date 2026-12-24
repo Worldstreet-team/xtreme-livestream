@@ -1,0 +1,1035 @@
+/*
+ * Gift motion on the picture (components/app/gift-scenes.tsx, components/app/gift-overlay.tsx).
+ * Soft and alive, TikTok's way: springs that settle, sways that breathe, nothing snapping in or out.
+ * Only transform and opacity move, so a phone keeps up. The layer is a size container: cqw / cqh are the
+ * picture's width and height, so a scene fits any player, upright or wide.
+ */
+
+.gs-layer {
+  container-type: size;
+  /* A spring with a little bounce: in fast, past the mark, settling back. */
+  --gs-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1);
+  --gs-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --gs-in: cubic-bezier(0.55, 0, 0.75, 0.2);
+  --gs-io: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.gs-scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gs-abs {
+  position: absolute;
+}
+.gs-glow {
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.45));
+}
+
+/* ---- Banner: springs in from the left, the gift pops, the pill thumps on each combo ---- */
+.gs-slot {
+  position: absolute;
+  left: 12px;
+  transition: transform 420ms var(--gs-soft);
+}
+.gs-banner-in {
+  animation: gs-banner-in 620ms var(--gs-spring) both;
+}
+.gs-banner-out {
+  animation: gs-banner-out 280ms var(--gs-in) forwards;
+}
+.gs-thump {
+  animation: gs-thump 340ms var(--gs-spring) both;
+}
+.gs-banner-art {
+  animation: gs-art-pop 560ms var(--gs-spring) 90ms both;
+}
+@keyframes gs-banner-in {
+  from {
+    transform: translateX(-115%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes gs-banner-out {
+  to {
+    transform: translateX(-40px) scale(0.96);
+    opacity: 0;
+  }
+}
+@keyframes gs-thump {
+  from {
+    transform: scale(1.07);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes gs-art-pop {
+  from {
+    transform: scale(0.2) rotate(-25deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+/* ---- Float: a small gift dancing up the right side ---- */
+.gs-float {
+  position: absolute;
+  bottom: 12cqh;
+  right: var(--x);
+  animation: gs-rise var(--dur) cubic-bezier(0.3, 0.1, 0.3, 1) var(--delay) both;
+}
+.gs-sway {
+  animation: gs-sway var(--sw) ease-in-out var(--phase) infinite alternate;
+}
+.gs-wiggle {
+  animation: gs-wiggle 560ms ease-in-out var(--phase) infinite alternate;
+}
+@keyframes gs-rise {
+  0% {
+    transform: translateY(0) scale(0.2);
+    opacity: 0;
+  }
+  10% {
+    transform: translateY(-3cqh) scale(1.12);
+    opacity: 1;
+  }
+  18% {
+    transform: translateY(-7cqh) scale(1);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(var(--h)) scale(0.85);
+    opacity: 0;
+  }
+}
+@keyframes gs-sway {
+  from {
+    transform: translateX(calc(var(--amp) * -1));
+  }
+  to {
+    transform: translateX(var(--amp));
+  }
+}
+@keyframes gs-wiggle {
+  from {
+    transform: rotate(-13deg) scale(1);
+  }
+  to {
+    transform: rotate(13deg) scale(1.08);
+  }
+}
+
+/* ---- Launch: the rocket rises in, shivers, and blasts off ---- */
+.gs-launch {
+  left: 50%;
+  bottom: 0;
+  animation: gs-launch var(--ms) linear both;
+}
+.gs-shiver {
+  animation: gs-shiver 70ms linear infinite alternate;
+}
+.gs-flame {
+  position: absolute;
+  left: 50%;
+  top: 84%;
+  width: 34%;
+  height: 46%;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, #fff7c2, #ffb020 45%, rgba(255, 80, 20, 0.6) 70%, transparent);
+  transform-origin: 50% 0;
+  animation: gs-flame 90ms ease-in-out infinite alternate;
+}
+.gs-puff {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.55) 55%, transparent);
+  animation: gs-puff var(--d, 1100ms) var(--gs-soft) var(--delay) both;
+}
+@keyframes gs-launch {
+  0% {
+    transform: translate(-50%, 35cqh);
+    animation-timing-function: var(--gs-spring);
+  }
+  22% {
+    transform: translate(-50%, -14cqh);
+    animation-timing-function: ease-in-out;
+  }
+  40% {
+    transform: translate(-50%, -16cqh);
+    animation-timing-function: var(--gs-in);
+  }
+  100% {
+    transform: translate(calc(-50% + 10cqw), -130cqh);
+  }
+}
+@keyframes gs-shiver {
+  from {
+    transform: translateX(-1.5px) rotate(-45deg);
+  }
+  to {
+    transform: translateX(1.5px) rotate(-45deg);
+  }
+}
+@keyframes gs-flame {
+  from {
+    transform: translateX(-50%) scaleY(0.85);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(-50%) scaleY(1.15);
+    opacity: 1;
+  }
+}
+@keyframes gs-puff {
+  from {
+    transform: translate(-50%, 0) scale(0.3);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  to {
+    transform: translate(calc(-50% + var(--dx, 0px)), var(--dy, -2cqh)) scale(var(--s, 2.2));
+    opacity: 0;
+  }
+}
+
+/* ---- Confetti: bursts from both bottom corners, flutters down ---- */
+.gs-popper {
+  left: 50%;
+  top: 58%;
+  animation: gs-popper var(--ms) linear both;
+}
+.gs-conf {
+  position: absolute;
+  bottom: -2cqh;
+  animation: gs-conf var(--d) linear var(--delay) both;
+}
+.gs-conf > i {
+  display: block;
+  width: 9px;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--c);
+  animation: gs-flutter var(--f) linear infinite;
+}
+@keyframes gs-popper {
+  0% {
+    transform: translate(-50%, -50%) scale(0) rotate(-30deg);
+    opacity: 0;
+    animation-timing-function: var(--gs-spring);
+  }
+  16% {
+    transform: translate(-50%, -50%) scale(1) rotate(0);
+    opacity: 1;
+  }
+  80% {
+    transform: translate(-50%, -50%) scale(1) rotate(6deg);
+    opacity: 1;
+    animation-timing-function: var(--gs-in);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.4) rotate(20deg);
+    opacity: 0;
+  }
+}
+@keyframes gs-conf {
+  0% {
+    transform: translate(0, 0);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.15, 0.7, 0.35, 1);
+  }
+  38% {
+    transform: translate(calc(var(--dx) * 0.75), var(--up));
+    animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.5);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), calc(var(--up) + 80cqh));
+    opacity: 0;
+  }
+}
+@keyframes gs-flutter {
+  from {
+    transform: rotate(var(--r)) rotateX(0);
+  }
+  to {
+    transform: rotate(var(--r)) rotateX(360deg);
+  }
+}
+
+/* ---- Spin: drops in, spins like a coin among sparkles, light turning behind ---- */
+.gs-center {
+  left: 50%;
+  top: 56%;
+  animation: gs-drop var(--ms) linear both;
+}
+.gs-coin {
+  perspective: 600px;
+}
+.gs-coin > * {
+  animation: gs-coin var(--ms) var(--gs-io) both;
+}
+/* A 3D loop turns in its own depth; flipping it like a flat coin on top would flatten it again. */
+.gs-coin > video {
+  animation: none;
+}
+.gs-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 214, 102, 0.42) 0deg 9deg, transparent 9deg 24deg);
+  mask: radial-gradient(closest-side, #000 20%, transparent 100%);
+  animation: gs-rays var(--ms) linear both;
+}
+.gs-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 190%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 210, 90, 0.5), transparent);
+}
+.gs-star {
+  position: absolute;
+  color: #fff6cf;
+  text-shadow: 0 0 10px rgba(255, 220, 120, 0.9);
+  line-height: 1;
+  animation: gs-twinkle var(--d) ease-in-out var(--delay) infinite;
+}
+@keyframes gs-drop {
+  0% {
+    transform: translate(-50%, -90cqh) scale(0.7);
+    opacity: 0;
+    animation-timing-function: var(--gs-spring);
+  }
+  4% {
+    opacity: 1;
+  }
+  24% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  84% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+    animation-timing-function: var(--gs-in);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 0;
+  }
+}
+@keyframes gs-coin {
+  0%,
+  20% {
+    transform: rotateY(0);
+  }
+  80%,
+  100% {
+    transform: rotateY(1080deg);
+  }
+}
+@keyframes gs-rays {
+  0% {
+    transform: translate(-50%, -50%) rotate(0) scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(30deg) scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(140deg) scale(1.1);
+    opacity: 0;
+  }
+}
+@keyframes gs-twinkle {
+  0%,
+  100% {
+    transform: scale(0) rotate(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1) rotate(90deg);
+    opacity: 1;
+  }
+}
+
+/* ---- Wear: a crown lands on the head, settles, bobs, lifts away ---- */
+.gs-wear {
+  left: 50%;
+  /* Where a head usually is, under the top bar's goal and sound pill. With the host's face known, gift-effects.tsx
+     puts the crown on the head itself and this scene doesn't play. */
+  top: 34%;
+  animation: gs-wear var(--ms) linear both;
+}
+.gs-bob {
+  animation: gs-bob 1300ms ease-in-out var(--land) infinite alternate;
+}
+.gs-ring {
+  position: absolute;
+  left: 50%;
+  top: 70%;
+  width: 150%;
+  aspect-ratio: 3 / 1;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 226, 140, 0.9);
+  animation: gs-ring 700ms var(--gs-soft) var(--land) both;
+}
+.gs-burst {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  color: #fff3c4;
+  text-shadow: 0 0 10px rgba(255, 220, 120, 0.9);
+  animation: gs-burst 800ms var(--gs-soft) var(--land) both;
+}
+@keyframes gs-wear {
+  0% {
+    transform: translate(-50%, -70cqh) rotate(-24deg) scale(1.15);
+    opacity: 0;
+    animation-timing-function: var(--gs-spring);
+  }
+  6% {
+    opacity: 1;
+  }
+  26% {
+    transform: translate(-50%, -50%) rotate(0) scale(1);
+  }
+  86% {
+    transform: translate(-50%, -50%) rotate(0) scale(1);
+    opacity: 1;
+    animation-timing-function: var(--gs-in);
+  }
+  100% {
+    transform: translate(-50%, -60cqh) rotate(14deg) scale(0.8);
+    opacity: 0;
+  }
+}
+@keyframes gs-bob {
+  from {
+    transform: translateY(0) rotate(-3deg);
+  }
+  to {
+    transform: translateY(-5px) rotate(3deg);
+  }
+}
+@keyframes gs-ring {
+  from {
+    transform: translate(-50%, -50%) scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.4);
+    opacity: 0;
+  }
+}
+@keyframes gs-burst {
+  from {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
+    opacity: 0;
+  }
+}
+
+/* ---- Ground scenes: a hill, a road, the sea, coming up from the bottom and going back down ---- */
+.gs-ground {
+  position: absolute;
+  inset: auto 0 0 0;
+  animation: gs-ground var(--ms) linear both;
+}
+@keyframes gs-ground {
+  0% {
+    transform: translateY(100%);
+    animation-timing-function: var(--gs-soft);
+  }
+  12% {
+    transform: translateY(0);
+  }
+  88% {
+    transform: translateY(0);
+    animation-timing-function: var(--gs-in);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+.gs-tint {
+  position: absolute;
+  inset: 0;
+  animation: gs-tint var(--ms) linear both;
+}
+@keyframes gs-tint {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  14%,
+  86% {
+    opacity: 1;
+  }
+}
+
+/* ---- Run: across the lower half, over the hill (a roll, or a leap), dust behind ---- */
+.gs-run-x {
+  left: 0;
+  bottom: 6.8cqh;
+  animation: gs-run-x var(--ms) linear both;
+}
+.gs-run-y {
+  animation: gs-run-y var(--ms) linear both;
+}
+.gs-run-y.leap {
+  animation-name: gs-leap-y;
+}
+.gs-roll {
+  animation: gs-roll var(--ms) linear both;
+}
+.gs-gallop {
+  animation: gs-gallop 260ms ease-in-out infinite alternate;
+}
+@keyframes gs-run-x {
+  from {
+    transform: translateX(105cqw);
+  }
+  to {
+    transform: translateX(-30cqw);
+  }
+}
+@keyframes gs-run-y {
+  0%,
+  30% {
+    transform: translateY(0);
+    animation-timing-function: ease-out;
+  }
+  44% {
+    transform: translateY(-13cqh);
+    animation-timing-function: ease-in-out;
+  }
+  50% {
+    transform: translateY(-13.6cqh);
+    animation-timing-function: ease-in;
+  }
+  62%,
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes gs-leap-y {
+  0%,
+  28% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  46% {
+    transform: translateY(-30cqh);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+  }
+  64% {
+    transform: translateY(0);
+    animation-timing-function: var(--gs-spring);
+  }
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes gs-roll {
+  0%,
+  42% {
+    transform: rotate(0);
+    animation-timing-function: ease-in-out;
+  }
+  60%,
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes gs-gallop {
+  from {
+    transform: translateY(0) rotate(-4deg);
+  }
+  to {
+    transform: translateY(-2.4cqh) rotate(4deg);
+  }
+}
+.gs-moon {
+  position: absolute;
+  right: 10cqw;
+  top: 8cqh;
+  width: 18cqh;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffbe6, #f3e6b0 55%, #d9c98a);
+  box-shadow: 0 0 40px 12px rgba(255, 244, 200, 0.35);
+  animation: gs-moon var(--ms) var(--gs-soft) both;
+}
+@keyframes gs-moon {
+  0% {
+    transform: translateY(30cqh);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  45%,
+  86% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+.gs-rainbow {
+  position: absolute;
+  left: 50%;
+  bottom: 6cqh;
+  width: min(96cqw, 140cqh);
+  aspect-ratio: 2 / 1;
+  border-radius: 999px 999px 0 0;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    circle at 50% 100%,
+    transparent 54%,
+    rgba(255, 70, 70, 0.6) 54% 58%,
+    rgba(255, 160, 40, 0.6) 58% 62%,
+    rgba(255, 230, 60, 0.6) 62% 66%,
+    rgba(80, 210, 110, 0.6) 66% 70%,
+    rgba(70, 150, 255, 0.6) 70% 74%,
+    rgba(160, 90, 255, 0.6) 74% 78%,
+    transparent 78%
+  );
+  animation: gs-rainbow var(--ms) var(--gs-io) both;
+}
+@keyframes gs-rainbow {
+  0% {
+    clip-path: inset(0 0 0 100%);
+    opacity: 1;
+  }
+  55% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 0;
+  }
+}
+
+/* ---- Swim: the sea comes up, the whale glides through and blows ---- */
+.gs-waves {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: 100%;
+  animation: gs-waves var(--wd, 3s) linear infinite;
+}
+@keyframes gs-waves {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.gs-swim-y {
+  animation: gs-swim-y 1400ms ease-in-out infinite alternate;
+}
+@keyframes gs-swim-y {
+  from {
+    transform: translateY(0) rotate(-3deg);
+  }
+  to {
+    transform: translateY(-2.5cqh) rotate(3deg);
+  }
+}
+.gs-drop {
+  position: absolute;
+  width: 1.4cqh;
+  height: 2cqh;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: rgba(190, 230, 255, 0.95);
+  animation: gs-spout 1000ms cubic-bezier(0.2, 0.6, 0.4, 1) var(--delay) both;
+}
+@keyframes gs-spout {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(calc(var(--dx) * 0.6), var(--up)) scale(1);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translate(var(--dx), 2cqh) scale(0.7);
+    opacity: 0;
+  }
+}
+
+/* ---- Fly: the phoenix crosses on a long wave, embers falling behind ---- */
+.gs-fly-x {
+  left: 0;
+  top: 0;
+  animation: gs-fly-x var(--ms) linear both;
+}
+.gs-fly-y {
+  animation: gs-fly-y var(--ms) ease-in-out both;
+}
+@keyframes gs-fly-x {
+  from {
+    transform: translateX(-30cqw);
+  }
+  to {
+    transform: translateX(110cqw);
+  }
+}
+@keyframes gs-fly-y {
+  0% {
+    transform: translateY(34cqh);
+  }
+  25% {
+    transform: translateY(20cqh);
+  }
+  50% {
+    transform: translateY(30cqh);
+  }
+  75% {
+    transform: translateY(16cqh);
+  }
+  100% {
+    transform: translateY(24cqh);
+  }
+}
+.gs-flap {
+  animation: gs-flap 380ms ease-in-out infinite alternate;
+}
+@keyframes gs-flap {
+  from {
+    transform: scaleY(1) rotate(-4deg);
+  }
+  to {
+    transform: scaleY(0.88) rotate(4deg);
+  }
+}
+.gs-ember {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff2b0, #ff9a1f 55%, rgba(255, 60, 20, 0));
+  animation: gs-ember 1300ms var(--gs-soft) var(--delay) both;
+}
+@keyframes gs-ember {
+  from {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + 6cqh)) scale(0.2);
+    opacity: 0;
+  }
+}
+
+/* ---- Drive: a road, the car brakes in with a bounce, idles, and speeds off ---- */
+.gs-road-lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0.6cqh;
+  transform: translateY(-50%);
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.85) 0 6cqw, transparent 6cqw 12cqw);
+  animation: gs-lane 500ms linear infinite;
+}
+@keyframes gs-lane {
+  to {
+    background-position: -12cqw 0;
+  }
+}
+.gs-drive-x {
+  left: 0;
+  bottom: 7cqh;
+  animation: gs-drive-x var(--ms) linear both;
+}
+@keyframes gs-drive-x {
+  0% {
+    transform: translateX(110cqw);
+    animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1);
+  }
+  28% {
+    transform: translateX(calc(50cqw - 50%));
+    animation-timing-function: linear;
+  }
+  62% {
+    transform: translateX(calc(50cqw - 50%));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  100% {
+    transform: translateX(-60cqw);
+  }
+}
+.gs-brake {
+  transform-origin: 50% 100%;
+  animation: gs-brake var(--ms) linear both;
+}
+@keyframes gs-brake {
+  0%,
+  26% {
+    transform: scale(1, 1) rotate(0);
+  }
+  30% {
+    transform: scale(1.06, 0.92) rotate(-3deg);
+    animation-timing-function: var(--gs-spring);
+  }
+  40% {
+    transform: scale(1, 1) rotate(0);
+  }
+  60% {
+    transform: scale(1, 1) rotate(0);
+  }
+  64% {
+    transform: scale(0.96, 1.04) rotate(2deg);
+    animation-timing-function: ease-out;
+  }
+  72%,
+  100% {
+    transform: scale(1, 1) rotate(0);
+  }
+}
+.gs-idle {
+  animation: gs-idle 120ms linear infinite alternate;
+}
+@keyframes gs-idle {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+.gs-speed {
+  position: absolute;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.9), transparent);
+  animation: gs-speed var(--ms) linear both;
+}
+@keyframes gs-speed {
+  0% {
+    opacity: 1;
+  }
+  26%,
+  64% {
+    opacity: 0;
+  }
+  70%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- Jets: three planes in formation, trails left hanging ---- */
+.gs-jet {
+  left: 0;
+  top: 0;
+  animation: gs-jet var(--ms) cubic-bezier(0.45, 0.05, 0.55, 0.95) var(--delay) both;
+}
+@keyframes gs-jet {
+  from {
+    transform: translate(calc(-20cqw + var(--ox)), calc(105cqh + var(--oy)));
+  }
+  to {
+    transform: translate(calc(115cqw + var(--ox)), calc(-25cqh + var(--oy)));
+  }
+}
+
+/* ---- Sunrise: a warm sky, the sea, the sun climbing out of it ---- */
+.gs-sun {
+  left: 50%;
+  bottom: 12cqh;
+  animation: gs-sun var(--ms) linear both;
+}
+@keyframes gs-sun {
+  0% {
+    transform: translate(-50%, 40cqh) scale(0.7);
+    opacity: 0;
+    animation-timing-function: var(--gs-soft);
+  }
+  10% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(-50%, 0) scale(1);
+  }
+  86% {
+    transform: translate(-50%, -2cqh) scale(1.04);
+    opacity: 1;
+    animation-timing-function: var(--gs-in);
+  }
+  100% {
+    transform: translate(-50%, -2cqh) scale(1.04);
+    opacity: 0;
+  }
+}
+
+/* ---- Rain: money drifting down across the picture ---- */
+.gs-fall {
+  top: 0;
+  animation: gs-fall var(--d) cubic-bezier(0.35, 0.1, 0.6, 1) var(--delay) both;
+}
+@keyframes gs-fall {
+  0% {
+    transform: translateY(-20cqh);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(112cqh);
+    opacity: 0;
+  }
+}
+.gs-tumble {
+  animation: gs-tumble var(--sw) ease-in-out var(--phase) infinite alternate;
+}
+@keyframes gs-tumble {
+  from {
+    transform: translateX(-3cqw) rotate(-22deg);
+  }
+  to {
+    transform: translateX(3cqw) rotate(22deg);
+  }
+}
+
+/* Asked for less motion: the banner fades rather than slides; scenes and floats don't play (the overlay skips them). */
+@media (prefers-reduced-motion: reduce) {
+  .gs-banner-in,
+  .gs-banner-out,
+  .gs-thump,
+  .gs-banner-art {
+    animation-duration: 1ms;
+  }
+  .gs-slot {
+    transition: none;
+  }
+}
+
+/* ---- Film: a big gift's own clip, rising into the lower picture and fading into it at the top ---- */
+/* A big gift's film rises into the lower picture and melts into the live above it: a long, eased fade (no line
+   across the host), so the host and the scene read as one picture while it plays. */
+.gs-film {
+  --gs-melt: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(0 0 0 / 0.06) 8%,
+    rgb(0 0 0 / 0.2) 16%,
+    rgb(0 0 0 / 0.42) 24%,
+    rgb(0 0 0 / 0.68) 32%,
+    rgb(0 0 0 / 0.88) 40%,
+    #000 50%
+  );
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 72%;
+  mask-image: var(--gs-melt);
+  animation: gs-film-in 900ms var(--gs-soft) both;
+}
+.gs-film.full {
+  inset: 0;
+  height: auto;
+  mask-image: none;
+}
+.gs-film.leaving {
+  animation: gs-film-out 700ms var(--gs-io) forwards;
+}
+.gs-film video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Straddling a band's foot (a wide feed on a phone): melting into the host above, fading into the room below. */
+.gs-film.in-band {
+  mask-image:
+    var(--gs-melt),
+    linear-gradient(to top, transparent, rgb(0 0 0 / 0.5) 10%, #000 24%);
+  mask-composite: intersect;
+}
+/* A wide picture (a computer's player, a landscape feed): the square film would be cropped to a strip, so it sits
+   whole as a square on the picture's foot instead, melting into the stream on every side. */
+@container (min-aspect-ratio: 5/4) {
+  .gs-film:not(.full) {
+    inset: auto auto 0 50%;
+    height: 86%;
+    aspect-ratio: 1;
+    translate: -50% 0;
+    mask-image:
+      var(--gs-melt),
+      linear-gradient(to right, transparent, rgb(0 0 0 / 0.35) 9%, rgb(0 0 0 / 0.8) 18%, #000 27%, #000 73%, rgb(0 0 0 / 0.8) 82%, rgb(0 0 0 / 0.35) 91%, transparent);
+    mask-composite: intersect;
+  }
+}
+@keyframes gs-film-in {
+  from {
+    transform: translateY(10%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes gs-film-out {
+  to {
+    transform: translateY(4%);
+    opacity: 0;
+  }
+}
+
+/* The Rocket's 3D loop brings its own flame and smoke: no drawn flame under it. */
+.relative:has(> .gs-shiver video) > .gs-flame {
+  display: none;
+}

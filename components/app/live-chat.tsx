@@ -1,5 +1,7 @@
 "use client";
 
+import { QuickStickers, StickerPicker } from "@/components/app/chat/sticker-pack";
+import { stickerBody, type StickerDef } from "@/lib/stickers";
 import { SIGN_IN_URL } from "@/lib/auth-urls";
 import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -7,15 +9,17 @@ import {
   ArrowDown,
   ArrowUp,
   ChatCircleDots,
+  Lock,
   Clock,
   Flag,
   Gift,
   MonitorPlay,
   Prohibit,
+  Bookmark,
   PushPin,
   ShieldStar,
   SignIn,
-  Smiley,
+  Sticker,
   Timer,
   Trash,
   X,
@@ -24,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { GIFT_MAX_MINOR, GIFT_MIN_MINOR, REQUEST_GIFT, centsToDollars, type GiftDef } from "@/lib/gifts";
-import { GiftKeyboard, type GiftTab } from "@/components/app/gift-keyboard";
+import { type GiftRecipient, GiftKeyboard, type GiftResult, type GiftTab } from "@/components/app/gift-keyboard";
 import { GiftArt } from "@/components/app/gift-art";
 import { foldLines, giftUnit, isDrop, isShout, mentions, readFan, type ChatLine, type ChatMsg, type ChatPlatform, type FanStanding } from "@/components/app/chat/lines";
 import { ChatLane, LANE_LINES, type LaneEntry } from "@/components/app/chat/chat-lane";
@@ -62,7 +66,6 @@ const OVERLAY_LINES = 30;
 /** How long an arrival stays on the ticker without another behind it. */
 const ARRIVAL_MS = 4000;
 
-const QUICK_REACTIONS = ["🔥", "🚀", "💎", "🙌", "💰", "📈", "📉", "🐻", "🐂", "😂"];
 
 export interface PinnedMessage {
   messageId: string;
@@ -105,6 +108,8 @@ interface LiveChatProps {
   myFan?: FanStanding | null;
   /** The host's username, so their lines wear a Host badge. */
   hostUsername?: string;
+  /** Who a gift goes to, for the gift sheet's recipient row (Figma 05). */
+  giftRecipient?: GiftRecipient;
   /** Host: what's on screen now — its line is marked, and its tool takes it down. */
   featured?: FeaturedItem | null;
   /** Host: how long a line goes up for, in seconds; 0 is until taken down. */
@@ -125,6 +130,8 @@ interface LiveChatProps {
   compact?: boolean;
   /** Host: the "Show chat on screen" switch — under the panel's header, or atop the sheet's list. */
   onScreen?: { on: boolean; onChange: (on: boolean) => void } | null;
+  /** The host has paused the chat to read (the Control Room's Pause): new lines wait behind the pill, here only. */
+  hold?: boolean;
 }
 
 type LaneLine = LaneEntry & { kind: "line" };
@@ -180,6 +187,7 @@ export function LiveChat({
   topFans,
   myFan = null,
   hostUsername,
+  giftRecipient,
   featured = null,
   featureSeconds = 20,
   onScene,
@@ -188,6 +196,7 @@ export function LiveChat({
   lane = null,
   compact = false,
   onScreen = null,
+  hold = false,
 }: LiveChatProps) {
   const skin: ChatSkin = variant === "overlay" ? "overlay" : "panel";
   const overlay = skin === "overlay";
@@ -201,7 +210,9 @@ export function LiveChat({
   /** The lane line whose actions are open. */
   const [laneFor, setLaneFor] = useState<LaneLine | null>(null);
   const [input, setInput] = useState("");
-  const [showReactions, setShowReactions] = useState(false);
+  // The sticker pack over the composer (components/app/chat/sticker-pack.tsx).
+  const [showStickers, setShowStickers] = useState(false);
+  const closeStickers = useCallback(() => setShowStickers(false), []);
   const [showGiftPanel, setShowGiftPanel] = useState(false);
   /** Which tab the gift sheet opens on — the requests chip opens it on the menu. */
   const [giftTab, setGiftTab] = useState<GiftTab>("gifts");
@@ -209,6 +220,10 @@ export function LiveChat({
   const [shouts, setShouts] = useState<ChatMsg[]>([]);
   const [giftBusy, setGiftBusy] = useState(false);
   const [giftError, setGiftError] = useState<string | null>(null);
+  // Where the last gift stands, for the sheet's pending / sent / failed screens (Figma's gift sheet).
+  const [giftResult, setGiftResult] = useState<GiftResult | null>(null);
+  const giftSheetOpen = useRef(false);
+  giftSheetOpen.current = showGiftPanel;
   /** Spendable wallet balance in USD cents; null until loaded (or unavailable). */
   const [walletMinor, setWalletMinor] = useState<number | null>(null);
   const [walletLoading, setWalletLoading] = useState(false);
@@ -266,14 +281,19 @@ export function LiveChat({
   // the same persisted message must not both appear.
   const seenIdsRef = useRef<Set<string>>(new Set());
   const pausedRef = useRef(false);
+  const holdRef = useRef(false);
   /** Lines appended since the scroll last caught up. */
   const appendedRef = useRef(0);
   const arrivalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // The battle bar's "Back this side" opens the same gift panel from outside
-  // the chat column, so backing a side is one tap from the player.
+  // The battle bar's "Back this side" and the gift bar under the player open
+  // the same gift panel from outside the chat column; the gift bar names the
+  // gift to have picked.
+  const [giftPick, setGiftPick] = useState<{ id: string; n: number } | null>(null);
   useEffect(() => {
-    const open = () => {
+    const open = (e: Event) => {
+      const gift = (e as CustomEvent<{ gift?: string } | undefined>).detail?.gift;
+      setGiftPick(gift ? { id: gift, n: Date.now() } : null);
       setGiftTab("gifts");
       setShowGiftPanel(true);
     };
@@ -633,12 +653,21 @@ export function LiveChat({
     appendedRef.current = 0;
     const el = scrollRef.current;
     if (!el) return;
-    if (pausedRef.current) {
+    if (pausedRef.current || holdRef.current) {
       if (added > 0) setUnseen((u) => u + added);
       return;
     }
     el.scrollTop = el.scrollHeight;
   }, [messages]);
+
+  // Unpaused: back to the latest.
+  useEffect(() => {
+    holdRef.current = Boolean(hold);
+    if (hold) return;
+    setUnseen(0);
+    const el = scrollRef.current;
+    if (el && !pausedRef.current) el.scrollTop = el.scrollHeight;
+  }, [hold]);
 
   // Out of compact (the full chat opened over the lane): the list was out of
   // layout while lines arrived, so it lands on the latest now.
@@ -866,15 +895,15 @@ export function LiveChat({
     setSending(false);
   };
 
-  const sendReaction = async (emoji: string) => {
-    if (!user || sending) return;
-    setSending(true);
-    setShowReactions(false);
-    await submitMessage(
-      { username: user.username, avatar: user.avatar, content: emoji, type: "reaction", emoji, platform: "xstream" },
-      { content: emoji, type: "reaction", emoji, platform: "xstream" }
-    );
-    setSending(false);
+  // A sticker: the same chat reaction the API has always taken (lib/stickers.ts), the art drawn by clients that know
+  // it, its emoji by any that don't. Not held behind \`sending\`, so a quick "GG GG GG" goes as fast as it's tapped.
+  const sendSticker = async (sticker: StickerDef) => {
+    if (!user) return;
+    if (slowFor && cooldownLeft > 0) return;
+    setShowStickers(false);
+    const body = stickerBody(sticker);
+    const ok = await submitMessage({ username: user.username, avatar: user.avatar, ...body }, body);
+    if (ok && slowFor) setCooldownLeft(SLOW_MODE_SECONDS);
   };
 
   /** The spendable balance, so the gift keyboard can say what's affordable. */
@@ -898,57 +927,83 @@ export function LiveChat({
 
   // A wallet-funded gift: the money moves server-side and the API writes
   // the chat line; nothing shows here unless the charge went through.
-  const sendGift = async ({ gift, usdMinor: amountUsdMinor }: { gift: GiftDef | null; usdMinor: number }) => {
+  // A gift ×5 or ×10 goes as that many ordinary gifts, one after another, each its own request with its own
+  // Idempotency-Key: the API's body stays exactly what it was, and each lands as its own tip line (the room's
+  // combo counts them up). Stops at the first that fails, and says how many went.
+  const sendGift = async ({ gift, usdMinor: amountUsdMinor, count = 1 }: { gift: GiftDef | null; usdMinor: number; count?: number }) => {
     if (!user || giftBusy) return;
     if (amountUsdMinor < GIFT_MIN_MINOR || amountUsdMinor > GIFT_MAX_MINOR) {
       setGiftError("Gifts run from $0.50 to $1,000.");
       return;
     }
+    const total = gift ? Math.max(1, Math.min(10, Math.floor(count))) : 1;
     setGiftBusy(true);
     setGiftError(null);
+    const base = { gift, usdMinor: amountUsdMinor, count: total };
+    setGiftResult({ ...base, status: "pending", sent: 0 });
+    let sent = 0;
     try {
-      const res = await apiFetch<{
-        success: boolean;
-        data: { chatMessage: { _id?: string; content: string; tipAmount: string; emoji: string | null } };
-      }>(`/api/streams/${streamId}/gifts`, {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({
-          amountUsdMinor,
-          platform: "xstream",
-          ...(gift ? { giftName: gift.name, emoji: gift.emoji } : {}),
-        }),
-      });
-      const line = res.data.chatMessage;
-      append([
-        {
-          id: line._id ?? `local-${Date.now()}`,
-          username: user.username,
-          avatar: user.avatar,
-          content: line.content,
-          type: "tip",
-          tipAmount: line.tipAmount,
-          tipCurrency: "USD",
-          emoji: line.emoji ?? undefined,
-          at: Date.now(),
-        },
-      ]);
-      setShowGiftPanel(false);
-      // Show the spend at once, then reconcile with the wallet service.
-      setWalletMinor((prev) => (prev === null ? prev : Math.max(0, prev - amountUsdMinor)));
+      for (; sent < total; sent++) {
+        const res = await apiFetch<{
+          success: boolean;
+          data: { chatMessage: { _id?: string; content: string; tipAmount: string; emoji: string | null } };
+        }>(`/api/streams/${streamId}/gifts`, {
+          method: "POST",
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+          body: JSON.stringify({
+            amountUsdMinor,
+            platform: "xstream",
+            ...(gift ? { giftName: gift.name, emoji: gift.emoji } : {}),
+          }),
+        });
+        const line = res.data.chatMessage;
+        append([
+          {
+            id: line._id ?? `local-${Date.now()}-${sent}`,
+            username: user.username,
+            avatar: user.avatar,
+            content: line.content,
+            type: "tip",
+            tipAmount: line.tipAmount,
+            tipCurrency: "USD",
+            emoji: line.emoji ?? undefined,
+            at: Date.now(),
+          },
+        ]);
+        // Show the spend at once, then reconcile with the wallet service.
+        setWalletMinor((prev) => (prev === null ? prev : Math.max(0, prev - amountUsdMinor)));
+      }
+      // Sent: the sheet says so (if you went back to the chat, the room's own animation already did).
+      setGiftResult(giftSheetOpen.current ? { ...base, status: "sent", sent } : null);
       loadWalletBalance();
     } catch (err) {
+      const partly = sent > 0 ? `${sent} of ${total} sent. ` : "";
+      let message: string;
       if (err instanceof ApiError && err.status === 402) {
-        setGiftError("Insufficient balance — top up your dollar wallet to send gifts.");
-        loadWalletBalance();
+        message = `${partly}Not enough in your wallet — top up your dollar wallet and try again.`;
       } else if (err instanceof ApiError && err.status === 503) {
-        setGiftError("Gifting isn't available right now. Try again later.");
+        message = `${partly}Gifting isn't available right now. Try again later.`;
       } else {
-        setGiftError(err instanceof Error ? err.message : "Could not send the gift.");
+        message = `${partly}Your gift didn't go through. Check your connection and try again.`;
       }
+      // Failed: the sheet comes back with it, so a failure is never missed.
+      setGiftResult({ ...base, status: "failed", sent, message });
+      setShowGiftPanel(true);
+      loadWalletBalance();
     } finally {
       setGiftBusy(false);
     }
+  };
+
+  // The result screen's button: back to the chat (still sending), done, or try again with what didn't go.
+  const onGiftResult = (action: "return" | "done" | "retry") => {
+    const r = giftResult;
+    if (action === "retry" && r) {
+      void sendGift({ gift: r.gift, usdMinor: r.usdMinor, count: Math.max(1, r.count - r.sent) });
+      return;
+    }
+    if (action === "done") setGiftResult(null);
+    setShowGiftPanel(false);
   };
 
   // A Shout: the words ride with the gift and pin over the chat. The API
@@ -1001,9 +1056,10 @@ export function LiveChat({
 
   const requestsForMe = !isHost && !crew && Boolean(user) && requests.menu.open;
   const openGifts = (tab: GiftTab) => {
+    setGiftPick(null);
     setGiftTab(tab);
     setShowGiftPanel(true);
-    setShowReactions(false);
+    setShowStickers(false);
     setGiftError(null);
     if (requestsForMe) void requests.loadMine();
   };
@@ -1264,7 +1320,7 @@ export function LiveChat({
           <header className="flex h-12 shrink-0 items-center justify-between gap-2 px-4">
             <div className="flex min-w-0 items-center gap-2">
               <ChatCircleDots size={16} weight="fill" className="shrink-0 text-muted-foreground" />
-              <h3 className="text-[14px] font-semibold text-foreground">Stream chat</h3>
+              <h3 className="text-[14px] font-semibold text-foreground">Live chat</h3>
               {rules.shield ? (
                 <span className="flex items-center gap-1 rounded-full bg-ember/[0.14] px-2 py-0.5 text-[11px] font-semibold text-ember-hi">
                   <ShieldStar size={11} weight="fill" />
@@ -1373,7 +1429,8 @@ export function LiveChat({
       <ShoutRail shouts={shouts} skin={skin} />
 
       {/* The lines, and the pill that brings a reader back down. Compact, they're on screen instead. */}
-      <div className={cn("relative", overlay ? "" : "min-h-0 flex-1", compact && "hidden")}>
+      {/* On the picture the lines shrink to the room they're given (a battle's scoreboard takes some), never over it. */}
+      <div className={cn("relative", overlay ? "flex min-h-0 flex-col justify-end" : "min-h-0 flex-1", compact && "hidden")}>
         <div
           ref={scrollRef}
           onScroll={onScroll}
@@ -1381,20 +1438,23 @@ export function LiveChat({
             "overflow-y-auto overscroll-contain",
             overlay
               ? // Newest at the bottom; older lines dissolve into the picture.
-                "pointer-events-auto max-h-[34dvh] pb-1 scrollbar-none [mask-image:linear-gradient(to_top,black_78%,transparent)]"
+                "pointer-events-auto max-h-[34dvh] min-h-0 pb-1 scrollbar-none [mask-image:linear-gradient(to_top,black_78%,transparent)]"
               : "h-full px-2 py-1 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10"
           )}
         >
           {pinned && (
+            // Figma "Pinned by …": a bookmark and the words, on the surface.
             <div
+              aria-label={`Pinned by ${pinned.username}`}
+              title={`Pinned by ${pinned.username}`}
               className={cn(
-                "sticky top-0 z-10 mb-1 flex items-start gap-2 rounded-[12px] px-3 py-2",
-                overlay ? "w-fit max-w-full bg-black/60" : "bg-surface-raised"
+                "sticky top-0 z-10 mb-1 flex items-center gap-2.5 rounded-[12px] px-3",
+                overlay ? "w-fit max-w-full bg-black/60 py-2" : "min-h-11 bg-surface py-2.5"
               )}
             >
-              <PushPin size={13} weight="fill" className="mt-0.5 shrink-0 text-ember-hi" />
-              <p className={cn("min-w-0 flex-1 text-[12.5px] leading-snug", overlay ? "text-white/90" : "text-foreground/90")}>
-                <span className="mr-1.5 font-semibold">{pinned.username}</span>
+              <Bookmark size={16} className={cn("shrink-0", overlay ? "text-white/80" : "text-chili-hi")} />
+              <p className={cn("min-w-0 flex-1 text-[14px] leading-5 font-medium", overlay ? "text-white/90" : "text-foreground")}>
+                {!overlay && <span className="block text-[12px] leading-4 font-medium text-chili-hi">Pinned by {pinned.username}</span>}
                 {pinned.content}
               </p>
               {canModerate && (
@@ -1441,6 +1501,7 @@ export function LiveChat({
               ) : (
                 <MessageLine
                   msg={line.msg}
+                  stickers={line.stickers}
                   skin={skin}
                   badges={badgesFor(line.msg)}
                   highlight={line.msg.username !== user?.username && mentions(line.msg.content, user?.username)}
@@ -1456,7 +1517,7 @@ export function LiveChat({
           ))}
         </div>
 
-        {paused && unseen > 0 && (
+        {(paused || hold) && unseen > 0 && (
           <button
             type="button"
             onClick={jumpToLatest}
@@ -1489,21 +1550,6 @@ export function LiveChat({
         </button>
       )}
 
-      {showReactions && (
-        <div className={cn("flex flex-wrap gap-1", overlay ? "pointer-events-auto mb-2 w-fit rounded-[16px] bg-black/60 p-1.5" : "px-3 pb-2")}>
-          {QUICK_REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => sendReaction(emoji)}
-              className="press flex size-9 items-center justify-center rounded-full text-lg transition-colors hover:bg-white/10"
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* Gift keyboard — wallet-funded, USD. Rises over the composer like
           a sticker keyboard; a sheet on phones. */}
       <GiftKeyboard
@@ -1511,14 +1557,21 @@ export function LiveChat({
         onClose={() => {
           setShowGiftPanel(false);
           setGiftError(null);
+          // A settled result is done with once the sheet goes; a pending one comes back if it fails.
+          if (giftResult?.status !== "pending") setGiftResult(null);
         }}
         balanceMinor={walletMinor}
         balanceLoading={walletLoading}
         busy={giftBusy}
         error={giftError}
         onSend={(choice) => void sendGift(choice)}
+        result={giftResult}
+        hostName={hostUsername}
+        recipient={giftRecipient}
+        onResult={onGiftResult}
         onShout={(usdMinor, message) => void sendShout(usdMinor, message)}
         openTab={giftTab}
+        openGift={giftPick}
         requests={
           requestsForMe || requests.mine.pending.length > 0
             ? {
@@ -1582,16 +1635,24 @@ export function LiveChat({
             Sign in to chat
           </a>
         ) : isLive ? (
+          <div className="relative">
+          {/* Figma's sticker pack, over the quick row (or, over the video, over the composer). */}
+          <StickerPicker open={showStickers} onClose={closeStickers} onSend={(st) => void sendSticker(st)} />
+          {/* The quick row: on the chat panel and the phone sheet; over the video only the button, to keep the picture clear. */}
+          {!overlay && (
+            <div className="mb-1">
+              <QuickStickers
+                onSend={(st) => void sendSticker(st)}
+                onMore={() => {
+                  setShowStickers((v) => !v);
+                  setShowGiftPanel(false);
+                }}
+                moreOpen={showStickers}
+                disabled={slowFor && cooldownLeft > 0}
+              />
+            </div>
+          )}
           <div className={cn("flex items-center gap-1", overlay ? "h-11 rounded-full bg-black/50 px-1" : "")}>
-            {iconButton(
-              "Send a reaction",
-              showReactions,
-              () => {
-                setShowReactions(!showReactions);
-                setShowGiftPanel(false);
-              },
-              <Smiley size={20} />
-            )}
             {!isHost &&
               !crew &&
               iconButton(
@@ -1623,6 +1684,26 @@ export function LiveChat({
                   overlay ? "px-1.5 text-white placeholder:text-white/50" : "text-foreground placeholder:text-muted-foreground"
                 )}
               />
+              <Tip label="Stickers">
+                <button
+                  type="button"
+                  data-sticker-toggle
+                  onClick={() => {
+                    setShowStickers((v) => !v);
+                    setShowGiftPanel(false);
+                  }}
+                  aria-label="Stickers"
+                  aria-expanded={showStickers}
+                  className={cn(
+                    "press mr-1 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors",
+                    overlay
+                      ? showStickers ? "text-white" : "text-white/70 hover:text-white"
+                      : showStickers ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Sticker size={18} />
+                </button>
+              </Tip>
               <Tip label="Send" hint="Enter" disabled={!canSend}>
               <button
                 type="button"
@@ -1645,8 +1726,12 @@ export function LiveChat({
               </Tip>
             </div>
           </div>
+          </div>
         ) : overlay ? null : (
-          <p className="py-2 text-center text-[12px] text-muted-foreground/60">Chat is offline — the stream has ended</p>
+          <p className="flex items-center justify-center gap-1.5 py-3 text-center text-[13px] text-muted-foreground">
+            <Lock size={16} />
+            Chat closed
+          </p>
         )}
       </div>
 

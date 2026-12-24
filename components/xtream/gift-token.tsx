@@ -35,7 +35,7 @@ export function GiftToken({
   combo?: number;
   /** Beyond the balance: still tappable (the send row explains), but quieter. */
   dimmed?: boolean;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   onClick?: () => void;
   className?: string;
   title?: string;
@@ -43,7 +43,9 @@ export function GiftToken({
   const picked = state === "picked";
   const sending = state === "sending";
   const landed = state === "landed";
-  const art = size === "sm" ? 40 : 48;
+  const art = size === "sm" ? 40 : size === "lg" ? 76 : 48;
+  // Figma's gift sheet (05): a 76px face, the name at 14/600, the price as plain text, a brand edge and a check when picked.
+  const lg = size === "lg";
 
   const body = (
     <>
@@ -55,11 +57,18 @@ export function GiftToken({
       >
         <GiftArt art={gift.art} emoji={gift.emoji} size={art} />
       </span>
-      <span className="mt-0.5 text-[11.5px] leading-tight font-semibold text-foreground/90">{gift.name}</span>
+      <span className={cn("mt-0.5 leading-tight font-semibold", lg ? "text-sm text-foreground" : "text-[11.5px] text-foreground/90")}>{gift.name}</span>
+      {lg && (picked || sending) && (
+        <span aria-hidden className="absolute top-2 left-2 flex size-4 items-center justify-center rounded-full bg-chili text-white">
+          <svg viewBox="0 0 16 16" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+        </span>
+      )}
       <span
         className={cn(
-          "rounded-full px-2 py-[3px] text-[10.5px] leading-none font-bold tabular-nums transition-colors",
-          picked || sending ? "bg-heat text-white" : "bg-tint/[0.08] text-value",
+          "tabular-nums transition-colors",
+          lg
+            ? cn("text-[13px] font-medium", picked || sending ? "text-foreground" : "text-muted-foreground")
+            : cn("rounded-full px-2 py-[3px] text-[10.5px] leading-none font-bold", picked || sending ? "bg-heat text-white" : "bg-tint/[0.08] text-value"),
         )}
       >
         {centsToDollars(gift.usdMinor)}
@@ -82,8 +91,11 @@ export function GiftToken({
 
   const cls = cn(
     "relative flex flex-col items-center gap-1 rounded-[16px] px-1 pt-3 pb-2.5 text-center transition-[transform,background-color,box-shadow,opacity] duration-300 [transition-timing-function:var(--ease-spring)]",
+    lg && "min-h-[137px] justify-center",
     picked || landed
-      ? "bg-ember/[0.07] shadow-[inset_0_0_0_1.5px_var(--ember)]"
+      ? lg
+        ? "bg-chili/[0.06] shadow-[inset_0_0_0_1.5px_var(--chili)]"
+        : "bg-ember/[0.07] shadow-[inset_0_0_0_1.5px_var(--ember)]"
       : sending
         ? "-translate-y-2 scale-[1.04] bg-ember/[0.1] shadow-[inset_0_0_0_1.5px_#ffb36b]"
         : "bg-tint/[0.035] shadow-[inset_0_0_0_1px_var(--hairline-color)]",

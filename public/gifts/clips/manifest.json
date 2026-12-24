@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "clips": {
+    "lion": {
+      "src": "/gifts/clips/lion.mp4",
+      "poster": "/gifts/clips/lion.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "unicorn": {
+      "src": "/gifts/clips/unicorn.mp4",
+      "poster": "/gifts/clips/unicorn.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "wolf": {
+      "src": "/gifts/clips/wolf.mp4",
+      "poster": "/gifts/clips/wolf.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "whale": {
+      "src": "/gifts/clips/whale.mp4",
+      "poster": "/gifts/clips/whale.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "phoenix": {
+      "src": "/gifts/clips/phoenix.mp4",
+      "poster": "/gifts/clips/phoenix.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "jets": {
+      "src": "/gifts/clips/jets.mp4",
+      "poster": "/gifts/clips/jets.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "bank": {
+      "src": "/gifts/clips/bank.mp4",
+      "poster": "/gifts/clips/bank.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "tsion-car": {
+      "src": "/gifts/clips/tsion-car.mp4",
+      "poster": "/gifts/clips/tsion-car.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "island": {
+      "src": "/gifts/clips/island.mp4",
+      "poster": "/gifts/clips/island.jpg",
+      "placement": "lower",
+      "maxMs": 6800
+    },
+    "battle-vs": {
+      "src": "/gifts/clips/battle-vs.mp4",
+      "poster": "/gifts/clips/battle-vs.jpg",
+      "placement": "full",
+      "maxMs": 4600
+    },
+    "battle-win": {
+      "src": "/gifts/clips/battle-win.mp4",
+      "poster": "/gifts/clips/battle-win.jpg",
+      "placement": "full",
+      "maxMs": 4600
+    }
+  }
+}

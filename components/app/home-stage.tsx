@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CaretLeft, CaretRight, Clock, Eye, Fire, Heart, Play, Sparkle, TrendUp } from "@/components/icons";
+import { ArrowRight, Broadcast, CaretLeft, CaretRight, Clock, SealCheck } from "@/components/icons";
 import { formatNumber } from "@/lib/categories";
 import { formatStartsIn, LEAD_LABEL, type HomeLead, type HomeRow, type LeadReason, type RowItem } from "@/lib/discovery";
 import { HERO_PROMOS, type HeroPromo } from "@/lib/ecosystem";
@@ -21,66 +21,28 @@ import { RemindButton } from "@/components/app/upcoming-card";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
 /**
- * The home's stage (desktop and tablet; phones open on rings, chips and
- * shelves): a deck you slide through.
- *
- * A row of same-size cards — the centre one whole and playing, the ones
- * beside it cut off by the frame and dimmed. The centre card
- * carries the words — who and what, the title set wide, one way in — and
- * they rise in line by line as it arrives and drop away as it leaves. Click a side
- * card and it slides to the centre; the arrows and ← → do the same; it
- * advances on its own every few seconds until you touch it. No dots under
- * it (owner, 2026-09-23) — the deck itself shows there's more.
+ * The home's stage, as the Figma handoff draws it (phones get its compact
+ * "Home · touch" form: the picture, then one line of who and Watch live) ("01 / Viewer · Home"): one card,
+ * split. On the left the room itself, playing muted, with LIVE and who's
+ * watching on it and a scarlet edge where it meets the words; on the right
+ * "On now", the title, who's streaming, one way in (Watch live), and the
+ * next rooms as small pictures to switch to. It still moves on by itself
+ * every few seconds until you touch it, and ← → still step through.
  *
  * What's live goes first, then — when the night is quiet — what's booked,
  * with a reminder, then the rest of WorldStreet, so the stage is never an
- * empty frame. The owner loved the old deck (2026-09-23); this is it in
- * Afterglow, with the Up next column gone — the deck already is up next.
+ * empty frame.
  */
-
-const ICON: Record<LeadReason, typeof Heart> = {
-  followed: Heart,
-  trending: TrendUp,
-  rising: Sparkle,
-  popular: Fire,
-};
 
 const AUTO_MS = 8000;
 const MAX_LIVE = 6;
-
-/**
- * The cards sit side by side at one size (owner, 2026-09-24): the centre
- * one whole, its neighbours cut off by the edges of the frame. `x` is a
- * card's centre as a fraction of the frame width from the middle; a card
- * two seats out is fully outside the frame, so a swap slides it in.
- */
-const CENTRE = { wide: 0.6, compact: 0.78 };
-const STEP_GAP = 0.012;
-function slotFor(off: number, wide: boolean) {
-  const step = CENTRE[wide ? "wide" : "compact"] + STEP_GAP;
-  return { x: off * step, shade: off === 0 ? 0 : 0.45 };
-}
 
 type Slide =
   | { kind: "live"; key: string; item: RowItem }
   | { kind: "booked"; key: string; item: RowItem }
   | { kind: "promo"; key: string; promo: HeroPromo };
 
-function useMinWidth(px: number) {
-  const [ok, setOk] = useState(true);
-  useEffect(() => {
-    const mq = window.matchMedia(`(min-width:${px}px)`);
-    const update = () => setOk(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, [px]);
-  return ok;
-}
-
 export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] }) {
-  const wide = useMinWidth(1024);
-
   const { slides, reason } = useMemo(() => {
     const seen = new Set<string>();
     const live: RowItem[] = [];
@@ -149,8 +111,12 @@ export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] 
     logImpression({ streamId: item._id, surface: "home", row: "hero", slot: idx, explore: reason.get(item._id) === "rising" });
   }, [current, idx, reason]);
 
-  if (n === 0) return null;
-  const half = Math.floor(n / 2);
+  if (n === 0 || !current) return null;
+  const why = current.kind === "live" ? reason.get(current.item._id) : undefined;
+  // The next rooms as small pictures: a window of up to three around the one on the stage (Figma 01).
+  const shown = Math.min(n, 3);
+  const from = Math.max(0, Math.min(idx - 1, n - shown));
+  const thumbs = slides.slice(from, from + shown).map((s, j) => ({ slide: s, i: from + j }));
 
   return (
     <section
@@ -160,94 +126,115 @@ export function HomeStage({ leads, rows }: { leads: HomeLead[]; rows: HomeRow[] 
       tabIndex={0}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="group/hero relative outline-none"
+      className="group/hero relative flex flex-col overflow-hidden rounded-2xl bg-surface outline-none lg:flex-row"
     >
-      {/* Height follows the centre card at 16:9: 60% of the width on desktop, 78% on tablets. */}
-      {/* Desktop: the frame reaches the page panel's edges, so the side cards are cut by the rails. */}
-      <div className="relative w-full overflow-hidden md:-mx-6 md:w-auto" style={{ aspectRatio: wide ? "80 / 27" : "800 / 351" }}>
-        {slides.map((s, i) => {
-          let off = ((i - idx) % n + n) % n;
-          if (off > half) off -= n;
-          // Two seats either side are placed (one just outside the frame,
-          // so it can slide in); anything further is parked and hidden.
-          const shown = Math.abs(off) <= 2;
-          const slot = slotFor(Math.max(-3, Math.min(3, off)), wide);
-          const style = {
-            left: `${50 + slot.x * 100}%`,
-            transform: "translate(-50%, -50%)",
-            opacity: shown ? 1 : 0,
-            zIndex: shown ? 10 - Math.abs(off) : 0,
-          };
-          const centre = off === 0;
-          return (
-            <div
-              key={s.key}
-              className={cn(
-                "absolute top-1/2 aspect-video transition-[left,opacity] duration-500 ease-[cubic-bezier(.22,1,.36,1)]",
-                wide ? "w-[60%]" : "w-[78%]",
-                !shown && "pointer-events-none",
-              )}
-              style={style}
-              aria-hidden={!shown}
-            >
-              <div
-                // A promo wears the theme of the app it sells, in the page's light or dark.
-                className={cn(
-                  "relative isolate size-full overflow-hidden rounded-xl bg-ground",
-                  s.kind === "promo" && [PROMO_THEME[s.promo.art].scope, PROMO_THEME[s.promo.art].card],
-                  !centre && "group/side",
-                  centre ? "shadow-[0_30px_80px_-30px_rgba(0,0,0,0.95)]" : "shadow-[0_24px_60px_-24px_rgba(0,0,0,0.9)]",
-                )}
-              >
-                {/* The picture, then the caption. The caption stays mounted in
-                    every seat and transitions on `on`, so the words play out
-                    as a card leaves the centre and in as the next arrives. */}
-                <Media slide={s} centre={centre} />
-                <Caption slide={s} on={centre} reason={s.kind === "live" ? reason.get(s.item._id) : undefined} />
-                {!centre && (
-                  <>
-                    <SideLabel slide={s} />
-                    {/* A side seat recedes: into black over a picture, into the page over a drawn card. */}
-                    <div
-                      className={cn("pointer-events-none absolute inset-0 transition-opacity duration-300 group-hover/side:opacity-0", s.kind === "promo" ? "bg-background" : "bg-black")}
-                      style={{ opacity: slot.shade }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => pick(i)}
-                      aria-label={`Bring ${s.kind === "promo" ? s.promo.eyebrow : s.item.title} to the stage`}
-                      className="absolute inset-0 z-10"
-                      tabIndex={shown ? 0 : -1}
-                    />
-                  </>
-                )}
-              </div>
-            </div>
-          );
-        })}
-
-        {n > 1 && (
-          <>
-            <button
-              type="button"
-              aria-label="Previous"
-              onClick={() => { setTouched(true); go(-1); }}
-              className="obj press absolute top-1/2 left-2 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-white md:left-4"
-            >
-              <CaretLeft size={19} weight="bold" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next"
-              onClick={() => { setTouched(true); go(1); }}
-              className="obj press absolute top-1/2 right-2 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-white md:right-4"
-            >
-              <CaretRight size={19} weight="bold" />
-            </button>
-          </>
+      {/* The room: 16:9 at the card's height on a computer, full width above the words on a tablet. */}
+      <div
+        className={cn(
+          "relative isolate aspect-video w-full shrink-0 overflow-hidden bg-ground lg:w-[48%]",
+          current.kind === "promo" && [PROMO_THEME[current.promo.art].scope, PROMO_THEME[current.promo.art].card]
         )}
+      >
+        <div key={current.key} className="animate-fade-in absolute inset-0">
+          <Media slide={current} centre />
+        </div>
+        <Corner slide={current} />
+        {/* Phones: "On now" and the arrows sit on the picture, as Figma's touch Home draws them. */}
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between md:hidden">
+          <span className="rounded-full bg-black/55 px-2.5 py-1 text-white backdrop-blur-sm [&>span]:text-[12px]">
+            <Eyebrow slide={current} />
+          </span>
+          {n > 1 && (
+            <span className="pointer-events-auto flex gap-1.5">
+              {([-1, 1] as const).map((dir) => (
+                <button
+                  key={dir}
+                  type="button"
+                  aria-label={dir < 0 ? "Previous" : "Next"}
+                  onClick={() => {
+                    setTouched(true);
+                    go(dir);
+                  }}
+                  className="press grid size-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm"
+                >
+                  {dir < 0 ? <CaretLeft size={16} weight="bold" /> : <CaretRight size={16} weight="bold" />}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+        {/* Where the picture meets the words: the brand's edge (under it on phones and tablets, beside it on computers). */}
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-chili lg:inset-x-auto lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[3px]" />
       </div>
 
+      {/* Phones: who, the title, and the one way in. */}
+      <div key={`m-${current.key}`} className="animate-fade-in flex items-center gap-3 p-3.5 md:hidden">
+        <div className="min-w-0 flex-1">
+          {current.kind === "promo" ? (
+            <Eyebrow slide={current} />
+          ) : (
+            <Link href={`/c/${current.item.streamerId.username}`} className="flex min-w-0 items-center gap-2 text-[13px]">
+              <UserAvatar
+                src={current.item.streamerId.avatar}
+                name={current.item.streamerId.displayName || current.item.streamerId.username}
+                size={22}
+              />
+              <span className="truncate font-semibold text-foreground">{current.item.streamerId.displayName || current.item.streamerId.username}</span>
+              <span className="shrink-0 truncate text-muted-foreground">· {current.item.category}</span>
+            </Link>
+          )}
+          <h2 className="mt-1.5 line-clamp-1 text-base leading-tight font-semibold text-foreground">
+            {current.kind === "promo" ? current.promo.title : current.item.title}
+          </h2>
+        </div>
+        <div className="shrink-0">
+          <Action slide={current} />
+        </div>
+      </div>
+
+      <div className="hidden min-w-0 flex-1 flex-col justify-between gap-5 p-5 md:flex lg:p-7">
+        <div key={current.key} className="animate-fade-in min-w-0">
+          <Eyebrow slide={current} />
+          <h2 className="mt-3 line-clamp-2 text-[clamp(1.5rem,2.2vw,2rem)] leading-[1.19] font-semibold text-balance text-foreground">
+            {current.kind === "promo" ? current.promo.title : current.item.title}
+          </h2>
+          <p className="mt-2 line-clamp-2 text-[14px] text-muted-foreground">
+            {current.kind === "promo"
+              ? current.promo.tagline
+              : why
+                ? `${LEAD_LABEL[why]} in ${current.item.category}`
+                : current.kind === "live"
+                  ? `Live now in ${current.item.category}`
+                  : `Booked in ${current.item.category}`}
+          </p>
+          {current.kind !== "promo" && <Who item={current.item} live={current.kind === "live"} />}
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <Action slide={current} />
+          {n > 1 && (
+            <div className="flex gap-2" role="tablist" aria-label="On the stage next">
+              {thumbs.map(({ slide, i }) => (
+                <button
+                  key={slide.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === idx}
+                  aria-label={slide.kind === "promo" ? slide.promo.eyebrow : slide.item.title}
+                  onClick={() => pick(i)}
+                  className={cn(
+                    "press relative isolate h-[46px] w-[80px] overflow-hidden rounded-md bg-ground transition-[box-shadow,opacity] lg:h-[50px] lg:w-[86px]",
+                    i === idx ? "shadow-[0_0_0_2px_var(--chili)]" : "opacity-[0.84] hover:opacity-100",
+                    slide.kind === "promo" && [PROMO_THEME[slide.promo.art].scope, PROMO_THEME[slide.promo.art].card]
+                  )}
+                >
+                  <Thumb slide={slide} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -263,7 +250,7 @@ function Media({ slide, centre }: { slide: Slide; centre: boolean }) {
     return (
       <>
         <div className="absolute inset-0 -z-20 bg-[color:var(--pa-bg)]" />
-        <div className="pointer-events-none absolute inset-y-[4%] right-[2%] -z-10 w-[47%]">
+        <div className="pointer-events-none absolute inset-[6%] -z-10">
           <PromoArt piece={promo.art} active={centre} style={{ width: "100%", height: "100%" }} />
         </div>
       </>
@@ -274,11 +261,11 @@ function Media({ slide, centre }: { slide: Slide; centre: boolean }) {
   return (
     <>
       {slide.kind === "live" && centre ? (
-        <LivePreview streamId={item._id} poster={poster} fallbackSrc={item.previewUrl ?? null} className="absolute inset-0 -z-20" />
+        <LivePreview streamId={item._id} poster={poster} fallbackSrc={item.previewUrl ?? null} stillLabel className="absolute inset-0 -z-20" />
       ) : (
         <div className={cn("absolute inset-0 -z-20", slide.kind === "booked" && "saturate-[.7]")}>{poster}</div>
       )}
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(0,0,0,0.4),rgba(0,0,0,0)_30%,rgba(0,0,0,0)_45%,rgba(0,0,0,0.85))]" />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(0,0,0,0.35),rgba(0,0,0,0)_28%)]" />
       {slide.kind === "live" && centre && (
         <Link
           href={`/stream/${item._id}`}
@@ -291,132 +278,111 @@ function Media({ slide, centre }: { slide: Slide; centre: boolean }) {
   );
 }
 
-/**
- * The words on the stage, set like a magazine cover rather than a
- * broadcast strap: a quiet line of who and what, the title big and wide
- * under it, one way in. Each line rises out of its own mask in turn when a
- * card takes the centre, and drops away first when it leaves.
- */
-function Caption({ slide, on, reason }: { slide: Slide; on: boolean; reason?: LeadReason }) {
-  const now = useNow(slide.kind === "booked" && on);
-  // Exit fast and all together; enter staggered, top line first.
-  const line = (step: number) => ({
-    className: cn(
-      "block transition-[transform,opacity] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none",
-      on ? "translate-y-0 opacity-100 duration-700" : "translate-y-[110%] opacity-0 duration-300",
-    ),
-    style: { transitionDelay: on ? `${160 + step * 90}ms` : "0ms" },
-  });
-  const mask = "overflow-hidden pb-[0.12em]";
-
-  let meta: React.ReactNode;
-  let title: string;
-  let action: React.ReactNode;
-  let corner: React.ReactNode = null;
-  let titleClass = "font-wide tracking-[-0.035em] text-white [text-shadow:0_2px_24px_rgba(0,0,0,0.45)]";
-
-  if (slide.kind === "promo") {
-    const { promo } = slide;
-    const theme = PROMO_THEME[promo.art];
-    const external = promo.href.startsWith("http");
-    meta = (
-      <span className={cn("flex items-center gap-2", theme.muted)}>
-        <PromoMark art={promo.art} />
-        <span className="caps font-mono text-[10.5px]">{promo.eyebrow}</span>
-      </span>
-    );
-    title = promo.title;
-    titleClass = cn(theme.titleFont || "font-wide tracking-[-0.035em]", theme.titleFont && "tracking-[-0.02em]", "text-[color:var(--pa-ink)]");
-    // Go live keeps our own pill; the others wear their app's button.
-    action =
-      promo.art === "golive" ? (
-        <PillLink href={promo.href} variant="primary" size="md" trailing={<ArrowRight size={14} weight="bold" />} tabIndex={on ? 0 : -1}>
-          {promo.cta}
-        </PillLink>
-      ) : (
-        <a
-          href={promo.href}
-          target={external ? "_blank" : undefined}
-          rel={external ? "noopener noreferrer" : undefined}
-          tabIndex={on ? 0 : -1}
-          className={cn("press inline-flex h-9 items-center gap-2 px-4 text-sm font-semibold transition-colors", theme.cta)}
-        >
-          {promo.cta}
-          <ArrowRight size={14} weight="bold" />
-        </a>
-      );
-  } else {
-    const { item } = slide;
-    const name = item.streamerId.displayName || item.streamerId.username;
-    const live = slide.kind === "live";
-    const Why = reason ? ICON[reason] : null;
-    meta = (
-      <span className="flex min-w-0 items-center gap-2 text-[12.5px] text-white/75">
-        <UserAvatar src={item.streamerId.avatar} name={name} size={24} ring={live ? "live" : "seen"} ringGapClassName="bg-black" />
-        <span className="truncate font-semibold text-white">{name}</span>
-        <span aria-hidden className="text-white/35">·</span>
-        <span className="truncate">{item.category}</span>
-        {Why && reason && (
-          <span className="flex shrink-0 items-center gap-1 font-semibold text-ember-hi">
-            <Why size={12} weight="fill" aria-hidden />
-            {LEAD_LABEL[reason]}
-          </span>
-        )}
-      </span>
-    );
-    title = item.title;
-    action = live ? (
-      <PillLink href={`/stream/${item._id}`} variant="primary" size="md" icon={<Play size={14} weight="fill" />} tabIndex={on ? 0 : -1}>
-        Watch now
-      </PillLink>
-    ) : (
-      <RemindButton streamId={item._id} initial={item.reminded ?? false} size="default" onPicture />
-    );
-    corner = live ? (
-      <>
-        <LiveBadge size="md" />
-        <Badge variant="glass" size="md" icon={<Eye size={13} weight="bold" />}>
-          {formatNumber(item.viewers)}
-        </Badge>
-      </>
-    ) : (
-      <Badge variant="glass" size="md" icon={<Clock size={13} weight="bold" />}>
-        <span suppressHydrationWarning>Starts {formatStartsIn(item.scheduledStartAt!, now)}</span>
-      </Badge>
-    );
-  }
-
+/** LIVE and who's watching on the picture, or when a booked room starts. */
+function Corner({ slide }: { slide: Slide }) {
+  const now = useNow(slide.kind === "booked");
+  if (slide.kind === "promo") return null;
   return (
-    <div aria-hidden={!on} className={cn("absolute inset-0", !on && "pointer-events-none")}>
-      {corner && (
-        <div
-          className={cn(
-            "absolute top-3.5 left-3.5 flex items-center gap-1.5 transition-opacity md:top-4 md:left-4",
-            on ? "opacity-100 duration-500" : "opacity-0 duration-200",
-          )}
-          style={{ transitionDelay: on ? "120ms" : "0ms" }}
-        >
-          {corner}
-        </div>
+    <div className="pointer-events-none absolute top-3.5 left-3.5 flex items-center gap-1.5 md:top-4 md:left-4">
+      {slide.kind === "live" ? (
+        <>
+          <LiveBadge size="md" />
+          <Badge variant="glass" size="md">
+            {formatNumber(slide.item.viewers)} watching
+          </Badge>
+        </>
+      ) : (
+        <Badge variant="glass" size="md" icon={<Clock size={13} weight="bold" />}>
+          <span suppressHydrationWarning>Starts {formatStartsIn(slide.item.scheduledStartAt!, now)}</span>
+        </Badge>
       )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 p-4 md:p-5">
-        <div className={cn(mask, "max-w-full")}>
-          <span {...line(0)}>{meta}</span>
-        </div>
-        {/* The whole title, never cut with "…" (owner) — it wraps instead.
-            The type lives on the h2 so the measure is in the title's own size.
-            A promo's measure is shorter: its art owns the card's right half. */}
-        <h2 className={cn(mask, slide.kind === "promo" ? "max-w-[17ch]" : "max-w-[24ch]", "text-[clamp(1.05rem,1.55vw,1.55rem)] leading-[1.08] font-bold text-balance", titleClass)}>
-          <span {...line(1)}>
-            {title}
-          </span>
-        </h2>
-        <div className={cn(mask, "pointer-events-auto mt-1")}>
-          <span {...line(2)}>{action}</span>
-        </div>
-      </div>
     </div>
   );
+}
+
+/** The line over the title: "On now" in the brand's colour, "Booked", or the app a promo sells. */
+function Eyebrow({ slide }: { slide: Slide }) {
+  if (slide.kind === "promo") {
+    return (
+      <span className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+        <PromoMark art={slide.promo.art} />
+        {slide.promo.eyebrow}
+      </span>
+    );
+  }
+  return slide.kind === "live" ? (
+    <span className="flex items-center gap-1.5 text-[14px] font-semibold text-chili-hi">
+      <Broadcast size={16} weight="bold" aria-hidden />
+      On now
+    </span>
+  ) : (
+    <span className="flex items-center gap-1.5 text-[14px] font-semibold text-muted-foreground">
+      <Clock size={15} weight="bold" aria-hidden />
+      Booked
+    </span>
+  );
+}
+
+/** Who's streaming: the face in its ring, the name (and the seal), the category under it. */
+function Who({ item, live }: { item: RowItem; live: boolean }) {
+  const name = item.streamerId.displayName || item.streamerId.username;
+  return (
+    <Link href={`/c/${item.streamerId.username}`} className="group/who mt-5 flex w-fit max-w-full items-center gap-3">
+      <UserAvatar src={item.streamerId.avatar} name={name} size={44} ring={live ? "live" : "seen"} />
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-base font-semibold text-foreground group-hover/who:underline">
+          <span className="truncate">{name}</span>
+          {item.streamerId.verified && <SealCheck size={15} weight="fill" className="shrink-0 text-chili-hi" aria-label="Verified streamer" />}
+        </span>
+        <span className="block truncate text-sm text-muted-foreground">{item.category}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** The one way in: Watch live, a reminder for a booked room, or the promo's own button. */
+function Action({ slide }: { slide: Slide }) {
+  if (slide.kind === "live") {
+    return (
+      <PillLink href={`/stream/${slide.item._id}`} variant="live" size="lg" className="text-base">
+        Watch live
+      </PillLink>
+    );
+  }
+  if (slide.kind === "booked") return <RemindButton streamId={slide.item._id} initial={slide.item.reminded ?? false} size="default" />;
+  const { promo } = slide;
+  if (promo.art === "golive") {
+    return (
+      <PillLink href={promo.href} variant="primary" size="md" trailing={<ArrowRight size={14} weight="bold" />}>
+        {promo.cta}
+      </PillLink>
+    );
+  }
+  const external = promo.href.startsWith("http");
+  return (
+    <PillLink
+      href={promo.href}
+      variant="glass"
+      size="md"
+      trailing={<ArrowRight size={14} weight="bold" />}
+      external={external}
+    >
+      {promo.cta}
+    </PillLink>
+  );
+}
+
+/** A next room's small picture: the still, or the promo's art on its own ground. */
+function Thumb({ slide }: { slide: Slide }) {
+  if (slide.kind === "promo") {
+    return (
+      <>
+        <span className="absolute inset-0 -z-10 bg-[color:var(--pa-bg)]" />
+        <PromoArt piece={slide.promo.art} active={false} style={{ width: "100%", height: "100%" }} />
+      </>
+    );
+  }
+  return <StreamArt src={slide.item.thumbnailUrl} category={slide.item.category} alt="" seed={slide.item._id + slide.item.title} size={{ w: 172, h: 100 }} />;
 }
 
 /** The mark on a promo's meta line: the app's own (Prediction's is the WorldStreet W it wears in its header). */
@@ -427,15 +393,4 @@ function PromoMark({ art }: { art: HeroPromo["art"] }) {
     // eslint-disable-next-line @next/next/no-img-element -- 2KB mark, from prediction.worldstreetgold.com
     return <img src="/images/promo/worldstreet-logo.png" alt="" aria-hidden width={20} height={18} className="h-[18px] w-auto" />;
   return <BrandMark size={20} />;
-}
-
-/** A side seat: the picture and just enough to know whose it is. */
-function SideLabel({ slide }: { slide: Slide }) {
-  const label = slide.kind === "promo" ? slide.promo.eyebrow : slide.item.streamerId.displayName || slide.item.streamerId.username;
-  return (
-    <>
-      {slide.kind === "live" && <LiveBadge size="md" className="absolute top-3 left-3" />}
-      <p className={cn("absolute inset-x-0 bottom-0 truncate p-3.5 font-wide text-[15px] font-bold tracking-[-0.02em]", slide.kind === "promo" ? "text-[color:var(--pa-ink)]" : "text-white")}>{label}</p>
-    </>
-  );
 }

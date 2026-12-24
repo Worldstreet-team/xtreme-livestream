@@ -28,6 +28,7 @@ export function MessageButton({
   context,
   labeled = false,
   size = "md",
+  menuItem = false,
 }: {
   /** The person to message. */
   username: string;
@@ -39,6 +40,8 @@ export function MessageButton({
   /** Show the word "Message" beside the glyph. */
   labeled?: boolean;
   size?: "sm" | "md";
+  /** A row in a menu (the live room's "···"), same request, same thread. */
+  menuItem?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -53,6 +56,13 @@ export function MessageButton({
   const glyph = <ChatCircleDots size={size === "sm" ? 14 : 17} />;
 
   if (!user) {
+    if (menuItem)
+      return (
+        <a role="menuitem" href={signInHref(pathname)} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-foreground/90 transition-colors hover:bg-tint/[0.04]">
+          <ChatCircleDots size={15} />
+          Sign in to message {who}
+        </a>
+      );
     return (
       <Tip label={`Sign in to message ${who}`} disabled={labeled}>
         <PillLink
@@ -83,6 +93,23 @@ export function MessageButton({
       setBusy(false);
     }
   };
+
+  if (menuItem) {
+    const row = "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-foreground/90 transition-colors hover:bg-tint/[0.04] disabled:opacity-50";
+    return (
+      <>
+        <button type="button" role="menuitem" onClick={open} disabled={busy} className={row}>
+          {busy ? <span aria-hidden className="size-[15px] animate-spin rounded-full border-2 border-current border-t-transparent" /> : <ChatCircleDots size={15} />}
+          Message {who}
+        </button>
+        {error && (
+          <p role="status" className="px-3.5 pb-2 text-[12px] leading-snug text-destructive">
+            {error}
+          </p>
+        )}
+      </>
+    );
+  }
 
   return (
     <span className="relative inline-flex">

@@ -26,6 +26,7 @@ export function GiftAlert({
   size = "small",
   count = 1,
   className,
+  artClassName,
 }: {
   emoji?: string;
   art?: string;
@@ -37,6 +38,8 @@ export function GiftAlert({
   /** The same gift from the same sender, again and again: a combo. */
   count?: number;
   className?: string;
+  /** On the gift's face in the small banner: how the surface makes it pop in. */
+  artClassName?: string;
 }) {
   const name = giftName ?? giftByEmoji(emoji)?.name ?? "a gift";
 
@@ -60,7 +63,7 @@ export function GiftAlert({
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <div className="relative flex items-center gap-2.5 rounded-full bg-black/60 py-1.5 pr-1.5 pl-1.5 text-white">
-        <GiftArt art={art} emoji={emoji} size={44} className="-my-3 -ml-1" />
+        <GiftArt art={art} emoji={emoji} size={44} className={cn("-my-3 -ml-1", artClassName)} />
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="max-w-[9rem] truncate text-[11px] text-white/72">{from} sent</span>
           <span className="max-w-[9rem] truncate font-wide text-[15px] leading-tight font-bold tracking-[-0.02em]">{name}</span>
