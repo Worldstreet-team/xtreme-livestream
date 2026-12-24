@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { formatNumber } from "@/lib/utils";
 import { Broadcast, Clock, MoonStars } from "@/components/icons";
 import { StreamCard } from "@/components/app/stream-card";
 import { UpcomingCard } from "@/components/app/upcoming-card";
@@ -95,10 +98,10 @@ export default function FollowingPage() {
     <div className="min-h-screen p-4 md:p-6">
       <div className="w-full">
         <div className="mb-6">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-2xl font-semibold text-foreground md:text-xl md:tracking-tight">
             Following
           </h1>
-          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground max-md:hidden">
             {live.length > 0 && <LiveDot />}
             {loading
               ? "Loading…"
@@ -124,7 +127,29 @@ export default function FollowingPage() {
         ) : channels.length === 0 ? (
           <EmptyFollowing trending={trending} />
         ) : (
-          <div className="space-y-9">
+          <>
+          {/* Phones (Figma 08): two plain lists — who's live, then who's offline. */}
+          <div className="space-y-6 md:hidden">
+            <section>
+              <h2 className="mb-1 text-lg leading-6 font-semibold text-foreground">Live now</h2>
+              {live.length > 0 ? (
+                live.map((c) => (
+                  <FollowRow key={c.id} href={`/stream/${c.stream!.id}`} name={c.displayName || c.username} avatar={c.avatar} sub={c.stream!.category} viewers={c.stream!.viewers} />
+                ))
+              ) : (
+                <p className="py-3 text-sm text-muted-foreground">Nobody you follow is live right now.</p>
+              )}
+            </section>
+            {offline.length > 0 && (
+              <section>
+                <h2 className="mb-1 text-lg leading-6 font-semibold text-foreground">Offline</h2>
+                {offline.map((c) => (
+                  <FollowRow key={c.id} href={`/c/${c.username}`} name={c.displayName || c.username} avatar={c.avatar} sub={`@${c.username}`} />
+                ))}
+              </section>
+            )}
+          </div>
+          <div className="space-y-9 max-md:hidden">
             {/* Every channel at a glance — live first, rings say who's on. */}
             <section aria-label="Your channels">
               <AvatarRingsRow items={rings} />
@@ -242,9 +267,32 @@ export default function FollowingPage() {
               </section>
             )}
           </div>
+          </>
         )}
       </div>
     </div>
+  );
+}
+
+/** A Following row on phones (Figma 08): 56px, a 32px face, the name and a line, and live or offline on the right. */
+function FollowRow({ href, name, avatar, sub, viewers }: { href: string; name: string; avatar: string | null | undefined; sub: string; viewers?: number }) {
+  const live = viewers !== undefined;
+  return (
+    <Link href={href} className="press -mx-2 flex h-14 items-center gap-3 rounded-[10px] px-2 transition-colors hover:bg-surface-hover">
+      <UserAvatar src={avatar ?? null} name={name} size={32} ring={live ? "live" : "none"} className="size-8 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-foreground">{name}</span>
+        <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+      </span>
+      {live ? (
+        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-foreground tabular-nums">
+          <span className="size-1.5 rounded-full bg-chili" />
+          {formatNumber(viewers)}
+        </span>
+      ) : (
+        <span className="shrink-0 text-xs text-muted-foreground">Offline</span>
+      )}
+    </Link>
   );
 }
 
